@@ -14,6 +14,7 @@
 | GET | `/sessions/{session_id}` | 单次练习详情(含每题的回答 + 评估) |
 | POST | `/questions/{question_id}/answer` | 上传该题的回答音频,异步跑转写+评估 pipeline |
 | GET | `/questions/{question_id}/answer` | 轮询该题当前回答的处理状态/结果 |
+| GET | `/answers/{answer_id}/audio` | 回放该回答的原始录音(报告页音频播放用) |
 | GET | `/dashboard` | 按候选人聚合多次练习的趋势数据(给进步 dashboard 用) |
 | GET | `/health` | 存活探针 |
 
@@ -50,6 +51,14 @@
 `status` 会经历 `pending → processing → done|failed`。拿到 `202` 后轮询
 `GET /questions/{question_id}/answer` 直到 `status` 变成 `done`(拿到转写+韵律指标+评估结果)
 或 `failed`(`error_message` 里有失败原因)。同一题重新提交会替换掉旧的回答记录。
+
+`evaluation.weak_sentence`(转写原文里薄弱句子的原样子串,前端用来高亮定位)只有在 LLM 能
+精确引用原文时才会非空,拿不准就是空字符串——不要假设它总有值。
+
+## GET /answers/{answer_id}/audio
+
+直接返回音频文件二进制(`Content-Type` 按扩展名推断),给 `<audio>` 标签当 `src` 用。
+答案不存在或音频文件已被清理时返回 `404`。
 
 ## GET /dashboard
 

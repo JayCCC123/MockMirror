@@ -10,6 +10,7 @@ export interface Evaluation {
   jd_match_score: number;
   summary: string;
   rewrite_suggestion: string;
+  weak_sentence: string;
   model_name: string;
 }
 
@@ -137,6 +138,10 @@ export function submitAnswer(questionId: number, audioBlob: Blob): Promise<Answe
 
 export function getAnswer(questionId: number): Promise<Answer> {
   return request(`/questions/${questionId}/answer`);
+}
+
+export function getAudioUrl(answerId: number): string {
+  return `${API_BASE}/answers/${answerId}/audio`;
 }
 
 export function getDashboard(params: { candidateEmail?: string; candidateName?: string }): Promise<Dashboard> {

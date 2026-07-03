@@ -3,6 +3,7 @@ from pathlib import Path
 
 import soundfile as sf
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session as DBSession
 
 from app.config import get_settings
@@ -12,11 +13,21 @@ from app.schemas import AnswerOut
 from app.services.pipeline import process_answer
 
 router = APIRouter(prefix="/questions", tags=["answers"])
+audio_router = APIRouter(prefix="/answers", tags=["answers"])
 settings = get_settings()
 
 ALLOWED_EXTENSIONS = {".webm", ".wav", ".mp3", ".m4a", ".ogg", ".mp4"}
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # align with Whisper API's upload limit
 MAX_DURATION_SEC = 5 * 60
+
+AUDIO_MEDIA_TYPES = {
+    ".webm": "audio/webm",
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg",
+    ".mp4": "audio/mp4",
+}
 
 
 @router.post("/{question_id}/answer", response_model=AnswerOut, status_code=202)
@@ -84,3 +95,17 @@ def get_answer(question_id: int, db: DBSession = Depends(get_db)):
     if not answer:
         raise HTTPException(status_code=404, detail="No answer submitted for this question yet")
     return answer
+
+
+@audio_router.get("/{answer_id}/audio")
+def get_answer_audio(answer_id: int, db: DBSession = Depends(get_db)):
+    answer = db.query(Answer).filter(Answer.id == answer_id).first()
+    if not answer:
+        raise HTTPException(status_code=404, detail="Answer not found")
+
+    audio_path = Path(answer.audio_path)
+    if not audio_path.exists():
+        raise HTTPException(status_code=404, detail="Audio file no longer available")
+
+    media_type = AUDIO_MEDIA_TYPES.get(audio_path.suffix.lower(), "application/octet-stream")
+    return FileResponse(audio_path, media_type=media_type)

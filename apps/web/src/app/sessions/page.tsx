@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { listSessions, type SessionSummary } from "@/lib/api";
 import { getSavedCandidateEmail, saveCandidateEmail } from "@/lib/candidate";
+import { ErrorRetry, LoadingSkeleton } from "@/components/StateViews";
 
 export default function SessionHistoryPage() {
   const [candidateEmail, setCandidateEmail] = useState(() => getSavedCandidateEmail());
@@ -61,7 +62,9 @@ export default function SessionHistoryPage() {
         </form>
       </div>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {loading && !sessions && <LoadingSkeleton rows={3} />}
+
+      {error && <ErrorRetry message={error} onRetry={() => candidateEmail.trim() && void load(candidateEmail.trim())} />}
 
       {sessions && sessions.length === 0 && (
         <p className="text-neutral-400 text-sm">

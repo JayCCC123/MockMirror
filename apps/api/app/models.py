@@ -100,6 +100,7 @@ class Evaluation(Base):
 
     summary: Mapped[str] = mapped_column(Text, default="")
     rewrite_suggestion: Mapped[str] = mapped_column(Text, default="")
+    weak_sentence: Mapped[str] = mapped_column(Text, default="")
 
     model_name: Mapped[str] = mapped_column(String(80), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

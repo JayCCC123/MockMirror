@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getAnswer, submitAnswer, type Answer, type Question } from "@/lib/api";
+import { getAnswer, getAudioUrl, submitAnswer, type Answer, type Question } from "@/lib/api";
 import { ScoreBar } from "@/components/ScoreBar";
 
 const POLL_INTERVAL_MS = 1500;
@@ -139,10 +139,18 @@ export function QuestionRecorder({
 
       {answer && answer.status === "done" && (
         <div className="pt-4 border-t border-neutral-800 space-y-4">
+          <audio controls src={getAudioUrl(answer.id)} className="w-full h-10" />
+
           <div>
-            <p className="text-xs text-neutral-500 mb-1">转写文本</p>
+            <p className="text-xs text-neutral-500 mb-1">
+              转写文本{evaluation?.weak_sentence && "(高亮为薄弱句子)"}
+            </p>
             <p className="text-sm text-neutral-300 whitespace-pre-wrap">
-              {answer.transcript || "(暂无转写 — 需要配置 OPENAI_API_KEY)"}
+              {answer.transcript ? (
+                <HighlightedTranscript transcript={answer.transcript} weakSentence={evaluation?.weak_sentence} />
+              ) : (
+                "(暂无转写 — 需要配置 OPENAI_API_KEY)"
+              )}
             </p>
           </div>
 
@@ -188,6 +196,25 @@ export function QuestionRecorder({
         </div>
       )}
     </div>
+  );
+}
+
+function HighlightedTranscript({ transcript, weakSentence }: { transcript: string; weakSentence?: string }) {
+  if (!weakSentence) return <>{transcript}</>;
+
+  const index = transcript.indexOf(weakSentence);
+  if (index === -1) return <>{transcript}</>;
+
+  const before = transcript.slice(0, index);
+  const match = transcript.slice(index, index + weakSentence.length);
+  const after = transcript.slice(index + weakSentence.length);
+
+  return (
+    <>
+      {before}
+      <mark className="bg-amber-500/30 text-amber-200 rounded px-0.5">{match}</mark>
+      {after}
+    </>
   );
 }
 

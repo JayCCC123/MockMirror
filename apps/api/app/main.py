@@ -29,6 +29,7 @@ app.add_middleware(
 
 app.include_router(sessions.router)
 app.include_router(answers.router)
+app.include_router(answers.audio_router)
 app.include_router(dashboard.router)
 
 

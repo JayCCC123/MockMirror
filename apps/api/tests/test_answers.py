@@ -40,6 +40,7 @@ def test_submit_answer_runs_full_pipeline_without_api_keys(client):
     # No OPENAI_API_KEY in test env -> transcription stub -> empty transcript.
     assert data["transcript"] == ""
     assert data["duration_sec"] > 0
+    assert data["evaluation"]["weak_sentence"] == ""
     # No ANTHROPIC_API_KEY in test env -> evaluation stub.
     assert data["evaluation"]["model_name"] == "stub"
 
@@ -115,3 +116,20 @@ def test_resubmitting_answer_replaces_previous_one(client):
     # Only the second (2s) answer should remain for this question, not both.
     poll = client.get(f"/questions/{question_id}/answer")
     assert poll.json()["duration_sec"] == pytest.approx(2.0, abs=0.05)
+
+
+def test_get_answer_audio_returns_file(client):
+    question_id = _create_question(client)
+    files = {"file": ("answer.wav", _silent_wav_bytes(), "audio/wav")}
+    submit = client.post(f"/questions/{question_id}/answer", files=files)
+    answer_id = submit.json()["id"]
+
+    resp = client.get(f"/answers/{answer_id}/audio")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "audio/wav"
+    assert len(resp.content) > 0
+
+
+def test_get_answer_audio_404_for_unknown_answer(client):
+    resp = client.get("/answers/999/audio")
+    assert resp.status_code == 404

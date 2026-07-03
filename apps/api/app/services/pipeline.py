@@ -57,6 +57,7 @@ def process_answer(answer_id: int) -> None:
                 jd_match_score=eval_result.jd_match_score,
                 summary=eval_result.summary,
                 rewrite_suggestion=eval_result.rewrite_suggestion,
+                weak_sentence=eval_result.weak_sentence,
                 model_name=eval_result.model_name,
             )
             answer.status = "done"

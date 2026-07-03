@@ -13,15 +13,21 @@ import librosa
 import numpy as np
 
 # Common filler words/phrases across English and Mandarin mock-interview speech.
+# Not yet calibrated against real recordings (see project issue #8) — this is a
+# reasonable starting list, expect to tune it once real user audio comes in.
 FILLER_WORDS = [
     "um", "uh", "umm", "uhh", "like", "you know", "i mean", "sort of", "kind of",
+    "basically", "actually", "so yeah", "right",
     "嗯", "啊", "那个", "就是", "然后呢", "然后", "其实", "呃", "这个", "怎么说",
+    "对吧", "你懂的", "反正",
 ]
 
 _CJK_RE = re.compile(r"[一-鿿]")
 _WORD_RE = re.compile(r"[A-Za-z']+")
 
 # Silence gap between two speech segments longer than this counts as a pause.
+# 0.2-0.4s is the commonly-cited range for a "perceptible" pause in speech
+# fluency research; 0.3s picked as the midpoint pending real-data calibration.
 PAUSE_THRESHOLD_SEC = 0.3
 SILENCE_TOP_DB = 30
 

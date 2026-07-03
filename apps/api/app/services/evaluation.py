@@ -25,7 +25,8 @@ Return ONLY a JSON object with this exact shape, no markdown fences:
   "structure_score": <0-100 int, logical flow / clarity independent of STAR>,
   "jd_match_score": <0-100 int, how well the answer's content maps to the target job/JD>,
   "summary": "<one or two sentences on the biggest weakness in this answer>",
-  "rewrite_suggestion": "<a concretely rewritten version of the weakest 1-3 sentences, in the candidate's original language>"
+  "rewrite_suggestion": "<a concretely rewritten version of the weakest 1-3 sentences, in the candidate's original language>",
+  "weak_sentence": "<the exact substring from the candidate's transcript (verbatim, character-for-character) that is the weakest part — used to highlight it in the UI. Empty string if you can't quote an exact substring.>"
 }
 """
 
@@ -41,6 +42,7 @@ class EvaluationResult:
     jd_match_score: int = 0
     summary: str = ""
     rewrite_suggestion: str = ""
+    weak_sentence: str = ""
     model_name: str = ""
     fields: dict = field(default_factory=dict)
 
@@ -73,6 +75,12 @@ def evaluate(question: str, transcript: str, job_title: str = "", jd_text: str =
         + data.get("star_result", 0)
     )
 
+    # The LLM sometimes paraphrases instead of quoting verbatim — only keep it
+    # if it's an actual substring, so the frontend can safely highlight it.
+    weak_sentence = data.get("weak_sentence", "") or ""
+    if weak_sentence and weak_sentence not in transcript:
+        weak_sentence = ""
+
     return EvaluationResult(
         star_situation=data.get("star_situation", 0),
         star_task=data.get("star_task", 0),
@@ -83,5 +91,6 @@ def evaluate(question: str, transcript: str, job_title: str = "", jd_text: str =
         jd_match_score=data.get("jd_match_score", 0),
         summary=data.get("summary", ""),
         rewrite_suggestion=data.get("rewrite_suggestion", ""),
+        weak_sentence=weak_sentence,
         model_name=settings.eval_model if settings.eval_provider == "claude" else "gpt-4o",
     )

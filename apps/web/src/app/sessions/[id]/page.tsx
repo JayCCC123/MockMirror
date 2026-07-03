@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { getSession, type Answer, type PracticeSession } from "@/lib/api";
 import { QuestionRecorder } from "@/components/QuestionRecorder";
+import { ErrorRetry, LoadingSkeleton } from "@/components/StateViews";
 
 export default function SessionPage() {
   const params = useParams<{ id: string }>();
@@ -12,11 +13,23 @@ export default function SessionPage() {
 
   const [session, setSession] = useState<PracticeSession | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  function load() {
+    setLoading(true);
+    setError(null);
     getSession(sessionId)
       .then(setSession)
-      .catch((err) => setError(err instanceof Error ? err.message : "加载失败"));
+      .catch((err) => setError(err instanceof Error ? err.message : "加载失败,请重试。"))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    // Initial fetch on mount / when navigating between sessions — setState
+    // here is intentional, this isn't a derived-state effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (sessionId) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
   function handleAnswered(questionId: number, answer: Answer) {
@@ -30,8 +43,9 @@ export default function SessionPage() {
     );
   }
 
-  if (error) return <p className="text-red-400">{error}</p>;
-  if (!session) return <p className="text-neutral-400">加载中…</p>;
+  if (loading && !session) return <LoadingSkeleton rows={3} />;
+  if (error && !session) return <ErrorRetry message={error} onRetry={load} />;
+  if (!session) return null;
 
   const answeredCount = session.questions.filter((q) => q.answer).length;
 
@@ -48,6 +62,8 @@ export default function SessionPage() {
           </Link>
         </p>
       </div>
+
+      {error && <ErrorRetry message={error} onRetry={load} />}
 
       <div className="space-y-6">
         {session.questions.map((q) => (

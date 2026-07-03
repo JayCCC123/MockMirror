@@ -58,7 +58,7 @@ uvicorn app.main:app --reload --port 8010
 
 ```bash
 cd apps/api && source .venv/bin/activate && python -m pytest -q
-cd apps/web && npm run lint && npx tsc --noEmit && npm run build
+cd apps/web && npm run lint && npx tsc --noEmit && npm test && npm run build
 ```
 
 ## 部署

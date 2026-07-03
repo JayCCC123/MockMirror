@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { getDashboard, type Dashboard } from "@/lib/api";
 import { getSavedCandidateEmail, saveCandidateEmail } from "@/lib/candidate";
+import { ErrorRetry, LoadingSkeleton } from "@/components/StateViews";
 
 export default function DashboardPage() {
   const [candidateEmail, setCandidateEmail] = useState(() => getSavedCandidateEmail());
@@ -80,7 +81,9 @@ export default function DashboardPage() {
         </form>
       </div>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {loading && !dashboard && <LoadingSkeleton rows={2} />}
+
+      {error && <ErrorRetry message={error} onRetry={() => candidateEmail.trim() && void load(candidateEmail.trim())} />}
 
       {chartData && chartData.length > 0 && (
         <div className="space-y-10">

@@ -32,6 +32,7 @@ class EvaluationOut(BaseModel):
     jd_match_score: int
     summary: str
     rewrite_suggestion: str
+    weak_sentence: str
     model_name: str
 
 
