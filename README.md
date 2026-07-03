@@ -12,6 +12,10 @@ MVP 流程:创建练习(填目标岗位/JD,或自定义问题)→ 逐题录音�
 
 单人录音即可评估,不依赖说话人分离(pyannote)——因为 MVP 流程是"逐题录一段自己的回答",而不是上传一整段真实的双人面试录音。多人录音的说话人分离是可选的后续扩展,不在当前闭环里。
 
+候选人用邮箱区分(`candidate_email`,避免同名混淆);音频转写+评估在后台异步跑(上传接口返回
+`202` + `status: pending`,前端轮询直到 `done`/`failed`),避免长音频卡住上传请求。剩余待办见
+[SPEC.md](SPEC.md)。
+
 ## 本地运行
 
 ### 1. 数据库 + 后端(Docker)
@@ -22,7 +26,7 @@ cp apps/api/.env.example apps/api/.env
 docker compose up --build
 ```
 
-后端跑在 `http://localhost:8010`(容器内部仍是 8000,避免和本机其他项目占用的 8000/5432 冲突),`GET /health` 可探活。数据库映射在宿主机 `5442` 端口。
+后端跑在 `http://localhost:8010`(容器内部仍是 8000,避免和本机其他项目占用的 8000/5432 冲突),`GET /health` 可探活。数据库映射在宿主机 `5452` 端口。
 
 ### 2. 前端
 
@@ -44,6 +48,11 @@ pip install -r requirements.txt
 # 需要本地 Postgres,或把 DATABASE_URL 换成你自己的实例
 uvicorn app.main:app --reload --port 8010
 ```
+
+## API 文档
+
+后端跑起来后,`http://localhost:8010/docs` 是交互式 Swagger UI。端点清单 + 请求/响应示例见
+[docs/api.md](docs/api.md)。
 
 ## 测试
 

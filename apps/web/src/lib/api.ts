@@ -13,8 +13,12 @@ export interface Evaluation {
   model_name: string;
 }
 
+export type AnswerStatus = "pending" | "processing" | "done" | "failed";
+
 export interface Answer {
   id: number;
+  status: AnswerStatus;
+  error_message: string;
   transcript: string;
   duration_sec: number;
   words_per_minute: number;
@@ -37,6 +41,7 @@ export interface Question {
 export interface PracticeSession {
   id: number;
   candidate_name: string;
+  candidate_email: string;
   job_title: string;
   jd_text: string;
   created_at: string;
@@ -46,6 +51,7 @@ export interface PracticeSession {
 export interface SessionSummary {
   id: number;
   candidate_name: string;
+  candidate_email: string;
   job_title: string;
   created_at: string;
   question_count: number;
@@ -69,17 +75,34 @@ export interface Dashboard {
   points: DashboardPoint[];
 }
 
+class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, init);
   if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(`${res.status} ${res.statusText}: ${detail}`);
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail = body.detail || detail;
+    } catch {
+      // non-JSON error body, fall back to statusText
+    }
+    throw new ApiError(res.status, detail);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
 export function createSession(payload: {
   candidate_name: string;
+  candidate_email?: string;
   job_title?: string;
   jd_text?: string;
   questions?: string[];
@@ -95,9 +118,12 @@ export function getSession(id: number): Promise<PracticeSession> {
   return request(`/sessions/${id}`);
 }
 
-export function listSessions(candidateName?: string): Promise<SessionSummary[]> {
-  const qs = candidateName ? `?candidate_name=${encodeURIComponent(candidateName)}` : "";
-  return request(`/sessions${qs}`);
+export function listSessions(params: { candidateEmail?: string; candidateName?: string }): Promise<SessionSummary[]> {
+  const qs = new URLSearchParams();
+  if (params.candidateEmail) qs.set("candidate_email", params.candidateEmail);
+  if (params.candidateName) qs.set("candidate_name", params.candidateName);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return request(`/sessions${suffix}`);
 }
 
 export function submitAnswer(questionId: number, audioBlob: Blob): Promise<Answer> {
@@ -109,6 +135,13 @@ export function submitAnswer(questionId: number, audioBlob: Blob): Promise<Answe
   });
 }
 
-export function getDashboard(candidateName: string): Promise<Dashboard> {
-  return request(`/dashboard?candidate_name=${encodeURIComponent(candidateName)}`);
+export function getAnswer(questionId: number): Promise<Answer> {
+  return request(`/questions/${questionId}/answer`);
+}
+
+export function getDashboard(params: { candidateEmail?: string; candidateName?: string }): Promise<Dashboard> {
+  const qs = new URLSearchParams();
+  if (params.candidateEmail) qs.set("candidate_email", params.candidateEmail);
+  if (params.candidateName) qs.set("candidate_name", params.candidateName);
+  return request(`/dashboard?${qs.toString()}`);
 }

@@ -38,6 +38,9 @@ export default function RootLayout({
               <Link href="/" className="hover:text-neutral-100">
                 新建练习
               </Link>
+              <Link href="/sessions" className="hover:text-neutral-100">
+                练习历史
+              </Link>
               <Link href="/dashboard" className="hover:text-neutral-100">
                 我的进步
               </Link>

@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict
 
 class SessionCreate(BaseModel):
     candidate_name: str
+    candidate_email: str = ""
     job_title: str = ""
     jd_text: str = ""
     questions: list[str] = []  # if empty, backend generates questions from job_title/jd_text
@@ -38,6 +39,8 @@ class AnswerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    status: str
+    error_message: str
     transcript: str
     duration_sec: float
     words_per_minute: float
@@ -58,6 +61,7 @@ class SessionOut(BaseModel):
 
     id: int
     candidate_name: str
+    candidate_email: str
     job_title: str
     jd_text: str
     created_at: datetime
@@ -69,6 +73,7 @@ class SessionSummaryOut(BaseModel):
 
     id: int
     candidate_name: str
+    candidate_email: str
     job_title: str
     created_at: datetime
     question_count: int

@@ -25,6 +25,8 @@ class PracticeSession(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     candidate_name: Mapped[str] = mapped_column(String(120), index=True)
+    # Preferred identity key — candidate_name alone collides when two candidates share a name.
+    candidate_email: Mapped[str] = mapped_column(String(255), default="", index=True)
     job_title: Mapped[str] = mapped_column(String(200), default="")
     jd_text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -56,6 +58,10 @@ class Answer(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"), unique=True, index=True)
+
+    # pending (uploaded, queued) -> processing -> done | failed
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    error_message: Mapped[str] = mapped_column(Text, default="")
 
     audio_path: Mapped[str] = mapped_column(String(500))
     transcript: Mapped[str] = mapped_column(Text, default="")

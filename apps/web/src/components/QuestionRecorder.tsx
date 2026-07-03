@@ -1,8 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { submitAnswer, type Answer, type Question } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { getAnswer, submitAnswer, type Answer, type Question } from "@/lib/api";
 import { ScoreBar } from "@/components/ScoreBar";
+
+const POLL_INTERVAL_MS = 1500;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export function QuestionRecorder({
   question,
@@ -16,6 +22,21 @@ export function QuestionRecorder({
   const [error, setError] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const cancelledRef = useRef(false);
+
+  const answer = question.answer;
+  const isProcessing = answer?.status === "pending" || answer?.status === "processing";
+
+  useEffect(() => {
+    cancelledRef.current = false;
+    // Resume polling if the page was reloaded while a previous submission
+    // was still being analyzed in the background.
+    if (isProcessing) void pollUntilDone();
+    return () => {
+      cancelledRef.current = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question.id]);
 
   async function startRecording() {
     setError(null);
@@ -48,12 +69,24 @@ export function QuestionRecorder({
     setUploading(true);
     setError(null);
     try {
-      const answer = await submitAnswer(question.id, blob);
-      onAnswered(answer);
+      const initial = await submitAnswer(question.id, blob);
+      onAnswered(initial);
+      await pollUntilDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "上传/分析失败,请重试。");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function pollUntilDone() {
+    while (true) {
+      if (cancelledRef.current) return;
+      await sleep(POLL_INTERVAL_MS);
+      if (cancelledRef.current) return;
+      const current = await getAnswer(question.id);
+      onAnswered(current);
+      if (current.status === "done" || current.status === "failed") return;
     }
   }
 
@@ -63,8 +96,8 @@ export function QuestionRecorder({
     e.target.value = "";
   }
 
-  const answer = question.answer;
   const evaluation = answer?.evaluation;
+  const busy = uploading || isProcessing;
 
   return (
     <div className="rounded-lg border border-neutral-800 p-5 space-y-4">
@@ -74,10 +107,10 @@ export function QuestionRecorder({
         {!recording ? (
           <button
             onClick={startRecording}
-            disabled={uploading}
+            disabled={busy}
             className="rounded-md bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-1.5 text-sm font-medium"
           >
-            {uploading ? "分析中…" : answer ? "重新录制" : "开始录音"}
+            {busy ? "分析中…" : answer ? "重新录制" : "开始录音"}
           </button>
         ) : (
           <button
@@ -90,13 +123,21 @@ export function QuestionRecorder({
 
         <label className="text-sm text-neutral-400 cursor-pointer hover:text-neutral-200">
           或上传音频文件
-          <input type="file" accept="audio/*" className="hidden" onChange={handleFileChange} />
+          <input type="file" accept="audio/*" className="hidden" onChange={handleFileChange} disabled={busy} />
         </label>
+
+        {busy && <span className="text-xs text-neutral-500 animate-pulse">转写 + 评估中,可能需要几十秒…</span>}
       </div>
 
       {error && <p className="text-red-400 text-sm">{error}</p>}
 
-      {answer && (
+      {answer?.status === "failed" && (
+        <p className="text-red-400 text-sm">
+          分析失败:{answer.error_message || "未知错误"}。可以重新录制再试一次。
+        </p>
+      )}
+
+      {answer && answer.status === "done" && (
         <div className="pt-4 border-t border-neutral-800 space-y-4">
           <div>
             <p className="text-xs text-neutral-500 mb-1">转写文本</p>

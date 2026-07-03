@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func
 from sqlalchemy.orm import Session as DBSession, joinedload
 
 from app.db import get_db
-from app.models import Answer, Evaluation, PracticeSession, Question
+from app.models import Answer, PracticeSession, Question
 from app.schemas import SessionCreate, SessionOut, SessionSummaryOut
 from app.services.question_gen import generate_questions
 
@@ -16,6 +15,7 @@ def create_session(payload: SessionCreate, db: DBSession = Depends(get_db)):
 
     session = PracticeSession(
         candidate_name=payload.candidate_name,
+        candidate_email=payload.candidate_email,
         job_title=payload.job_title,
         jd_text=payload.jd_text,
     )
@@ -34,11 +34,20 @@ def create_session(payload: SessionCreate, db: DBSession = Depends(get_db)):
 
 
 @router.get("", response_model=list[SessionSummaryOut])
-def list_sessions(candidate_name: str | None = None, db: DBSession = Depends(get_db)):
+def list_sessions(
+    candidate_email: str | None = None,
+    candidate_name: str | None = None,
+    db: DBSession = Depends(get_db),
+):
+    """Filter by candidate_email when available — candidate_name alone collides
+    across candidates who share a name. candidate_name is kept for callers that
+    haven't collected an email yet."""
     query = db.query(PracticeSession).options(
         joinedload(PracticeSession.questions).joinedload(Question.answer).joinedload(Answer.evaluation)
     )
-    if candidate_name:
+    if candidate_email:
+        query = query.filter(PracticeSession.candidate_email == candidate_email)
+    elif candidate_name:
         query = query.filter(PracticeSession.candidate_name == candidate_name)
     sessions = query.order_by(PracticeSession.created_at.desc()).all()
 
@@ -50,6 +59,7 @@ def list_sessions(candidate_name: str | None = None, db: DBSession = Depends(get
             SessionSummaryOut(
                 id=s.id,
                 candidate_name=s.candidate_name,
+                candidate_email=s.candidate_email,
                 job_title=s.job_title,
                 created_at=s.created_at,
                 question_count=len(s.questions),

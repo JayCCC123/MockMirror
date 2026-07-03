@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: mockmirror
       POSTGRES_DB: mockmirror
     ports:
-      - "5442:5432"
+      - "5452:5432"
     volumes:
       - mockmirror_db_data:/var/lib/postgresql/data
     healthcheck:

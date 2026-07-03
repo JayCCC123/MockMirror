@@ -9,14 +9,24 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 
 @router.get("", response_model=DashboardOut)
-def get_dashboard(candidate_name: str, db: DBSession = Depends(get_db)):
-    sessions = (
-        db.query(PracticeSession)
-        .options(joinedload(PracticeSession.questions).joinedload(Question.answer).joinedload(Answer.evaluation))
-        .filter(PracticeSession.candidate_name == candidate_name)
-        .order_by(PracticeSession.created_at.asc())
-        .all()
+def get_dashboard(
+    candidate_email: str | None = None,
+    candidate_name: str | None = None,
+    db: DBSession = Depends(get_db),
+):
+    """Filter by candidate_email when available — see sessions.list_sessions for why."""
+    if not candidate_email and not candidate_name:
+        raise HTTPException(status_code=422, detail="candidate_email or candidate_name is required")
+
+    query = db.query(PracticeSession).options(
+        joinedload(PracticeSession.questions).joinedload(Question.answer).joinedload(Answer.evaluation)
     )
+    if candidate_email:
+        query = query.filter(PracticeSession.candidate_email == candidate_email)
+    else:
+        query = query.filter(PracticeSession.candidate_name == candidate_name)
+    sessions = query.order_by(PracticeSession.created_at.asc()).all()
+
     if not sessions:
         raise HTTPException(status_code=404, detail="No sessions found for this candidate")
 
@@ -51,4 +61,4 @@ def get_dashboard(candidate_name: str, db: DBSession = Depends(get_db)):
             )
         )
 
-    return DashboardOut(candidate_name=candidate_name, points=points)
+    return DashboardOut(candidate_name=sessions[0].candidate_name, points=points)

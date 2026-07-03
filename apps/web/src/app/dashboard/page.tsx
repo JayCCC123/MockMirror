@@ -12,29 +12,26 @@ import {
   YAxis,
 } from "recharts";
 import { getDashboard, type Dashboard } from "@/lib/api";
-
-const STORAGE_KEY = "mockmirror_candidate_name";
+import { getSavedCandidateEmail, saveCandidateEmail } from "@/lib/candidate";
 
 export default function DashboardPage() {
-  const [candidateName, setCandidateName] = useState(
-    () => (typeof window !== "undefined" && localStorage.getItem(STORAGE_KEY)) || ""
-  );
+  const [candidateEmail, setCandidateEmail] = useState(() => getSavedCandidateEmail());
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (candidateName) void load(candidateName);
+    if (candidateEmail) void load(candidateEmail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function load(name: string) {
+  async function load(email: string) {
     setLoading(true);
     setError(null);
     try {
-      const data = await getDashboard(name);
+      const data = await getDashboard({ candidateEmail: email });
       setDashboard(data);
-      localStorage.setItem(STORAGE_KEY, name);
+      saveCandidateEmail(email);
     } catch (err) {
       setDashboard(null);
       setError(err instanceof Error ? err.message : "未找到该用户的练习记录。");
@@ -62,15 +59,16 @@ export default function DashboardPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (candidateName.trim()) void load(candidateName.trim());
+            if (candidateEmail.trim()) void load(candidateEmail.trim());
           }}
           className="flex gap-2 max-w-md"
         >
           <input
+            type="email"
             className="flex-1 rounded-md bg-neutral-900 border border-neutral-700 px-3 py-2 text-sm"
-            value={candidateName}
-            onChange={(e) => setCandidateName(e.target.value)}
-            placeholder="输入你的名字"
+            value={candidateEmail}
+            onChange={(e) => setCandidateEmail(e.target.value)}
+            placeholder="输入你的邮箱"
           />
           <button
             type="submit"
