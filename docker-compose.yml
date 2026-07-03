@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mockmirror
+      POSTGRES_PASSWORD: mockmirror
+      POSTGRES_DB: mockmirror
+    ports:
+      - "5442:5432"
+    volumes:
+      - mockmirror_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mockmirror"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./apps/api
+    ports:
+      - "8010:8000"
+    env_file:
+      - path: ./apps/api/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg2://mockmirror:mockmirror@db:5432/mockmirror
+    volumes:
+      - ./apps/api/storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mockmirror_db_data:

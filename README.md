@@ -1,0 +1,58 @@
+# MockMirror — AI 面试复盘教练
+
+录下你的 mock interview,AI 告诉你哪句答崩了、为什么、该怎么改。
+
+MVP 流程:创建练习(填目标岗位/JD,或自定义问题)→ 逐题录音回答 → 转写 + STAR/结构/JD 匹配度打分 +
+填充词/语速/停顿分析 → 多次练习的进步 dashboard。
+
+## 架构
+
+- `apps/web` — Next.js (App Router),上传/录音、报告页、进步 dashboard
+- `apps/api` — FastAPI,转写(OpenAI Whisper API)、韵律特征(librosa)、LLM 评估(Claude / GPT-4o)、PostgreSQL
+
+单人录音即可评估,不依赖说话人分离(pyannote)——因为 MVP 流程是"逐题录一段自己的回答",而不是上传一整段真实的双人面试录音。多人录音的说话人分离是可选的后续扩展,不在当前闭环里。
+
+## 本地运行
+
+### 1. 数据库 + 后端(Docker)
+
+```bash
+cp apps/api/.env.example apps/api/.env
+# 编辑 apps/api/.env,填入 OPENAI_API_KEY / ANTHROPIC_API_KEY(留空则对应功能返回占位结果)
+docker compose up --build
+```
+
+后端跑在 `http://localhost:8010`(容器内部仍是 8000,避免和本机其他项目占用的 8000/5432 冲突),`GET /health` 可探活。数据库映射在宿主机 `5442` 端口。
+
+### 2. 前端
+
+```bash
+cd apps/web
+cp .env.local.example .env.local
+npm install
+npm run dev
+```
+
+前端跑在 `http://localhost:3000`。
+
+### 不用 Docker 本地跑后端
+
+```bash
+cd apps/api
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+# 需要本地 Postgres,或把 DATABASE_URL 换成你自己的实例
+uvicorn app.main:app --reload --port 8010
+```
+
+## 测试
+
+```bash
+cd apps/api && source .venv/bin/activate && python -m pytest -q
+cd apps/web && npm run lint && npx tsc --noEmit && npm run build
+```
+
+## 部署
+
+- 前端:Vercel(`apps/web` 作为 root directory)
+- 后端 + Postgres:Railway,设置 `DATABASE_URL`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`CORS_ORIGINS`

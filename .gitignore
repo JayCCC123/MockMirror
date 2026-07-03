@@ -1,0 +1,19 @@
+# Node / Next.js
+node_modules/
+.next/
+out/
+apps/web/.env*.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+apps/api/.env
+
+# Audio storage (user data, not source)
+apps/api/storage/audio/*
+!apps/api/storage/audio/.gitkeep
+
+# OS / editor
+.DS_Store
+*.log

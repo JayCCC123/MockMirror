@@ -1,0 +1,160 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { submitAnswer, type Answer, type Question } from "@/lib/api";
+import { ScoreBar } from "@/components/ScoreBar";
+
+export function QuestionRecorder({
+  question,
+  onAnswered,
+}: {
+  question: Question;
+  onAnswered: (answer: Answer) => void;
+}) {
+  const [recording, setRecording] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  async function startRecording() {
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        await upload(blob);
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setRecording(true);
+    } catch {
+      setError("无法访问麦克风,请检查浏览器权限,或改用下方文件上传。");
+    }
+  }
+
+  function stopRecording() {
+    mediaRecorderRef.current?.stop();
+    setRecording(false);
+  }
+
+  async function upload(blob: Blob) {
+    setUploading(true);
+    setError(null);
+    try {
+      const answer = await submitAnswer(question.id, blob);
+      onAnswered(answer);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "上传/分析失败,请重试。");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) await upload(file);
+    e.target.value = "";
+  }
+
+  const answer = question.answer;
+  const evaluation = answer?.evaluation;
+
+  return (
+    <div className="rounded-lg border border-neutral-800 p-5 space-y-4">
+      <h3 className="font-medium">{question.text}</h3>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {!recording ? (
+          <button
+            onClick={startRecording}
+            disabled={uploading}
+            className="rounded-md bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-1.5 text-sm font-medium"
+          >
+            {uploading ? "分析中…" : answer ? "重新录制" : "开始录音"}
+          </button>
+        ) : (
+          <button
+            onClick={stopRecording}
+            className="rounded-md bg-red-600 hover:bg-red-500 px-4 py-1.5 text-sm font-medium animate-pulse"
+          >
+            停止录音
+          </button>
+        )}
+
+        <label className="text-sm text-neutral-400 cursor-pointer hover:text-neutral-200">
+          或上传音频文件
+          <input type="file" accept="audio/*" className="hidden" onChange={handleFileChange} />
+        </label>
+      </div>
+
+      {error && <p className="text-red-400 text-sm">{error}</p>}
+
+      {answer && (
+        <div className="pt-4 border-t border-neutral-800 space-y-4">
+          <div>
+            <p className="text-xs text-neutral-500 mb-1">转写文本</p>
+            <p className="text-sm text-neutral-300 whitespace-pre-wrap">
+              {answer.transcript || "(暂无转写 — 需要配置 OPENAI_API_KEY)"}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <Stat label="时长" value={`${answer.duration_sec.toFixed(1)}s`} />
+            <Stat label="语速" value={`${answer.words_per_minute} 词/分`} />
+            <Stat label="填充词" value={`${answer.filler_word_count} 次`} />
+            <Stat label="停顿" value={`${answer.pause_count} 次 / ${answer.pause_total_sec}s`} />
+          </div>
+
+          {evaluation && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <ScoreBar label="STAR 完整度" value={evaluation.star_total} />
+                <ScoreBar label="结构清晰度" value={evaluation.structure_score} />
+                <ScoreBar label="JD 匹配度" value={evaluation.jd_match_score} />
+              </div>
+              <div className="grid grid-cols-4 gap-2 text-xs text-neutral-400">
+                <span>S {evaluation.star_situation}/25</span>
+                <span>T {evaluation.star_task}/25</span>
+                <span>A {evaluation.star_action}/25</span>
+                <span>R {evaluation.star_result}/25</span>
+              </div>
+              {evaluation.summary && (
+                <p className="text-sm text-neutral-300">
+                  <span className="text-neutral-500">薄弱点: </span>
+                  {evaluation.summary}
+                </p>
+              )}
+              {evaluation.rewrite_suggestion && (
+                <div className="rounded-md bg-neutral-900 p-3 text-sm">
+                  <p className="text-neutral-500 text-xs mb-1">改写建议</p>
+                  <p className="text-neutral-200 whitespace-pre-wrap">{evaluation.rewrite_suggestion}</p>
+                </div>
+              )}
+              {evaluation.model_name === "stub" && (
+                <p className="text-xs text-amber-500">
+                  评估引擎尚未配置 API key,以上为占位结果。
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md bg-neutral-900 px-3 py-2">
+      <p className="text-neutral-500 text-xs">{label}</p>
+      <p className="font-medium">{value}</p>
+    </div>
+  );
+}
