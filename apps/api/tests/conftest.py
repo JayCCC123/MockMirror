@@ -1,3 +1,9 @@
+import os
+
+# Disable the local Whisper model in tests before app.config is imported —
+# otherwise the suite would download model weights and run real inference.
+os.environ.setdefault("WHISPER_MODEL_SIZE", "off")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

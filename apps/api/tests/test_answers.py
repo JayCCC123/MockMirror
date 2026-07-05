@@ -37,7 +37,7 @@ def test_submit_answer_runs_full_pipeline_without_api_keys(client):
     assert poll.status_code == 200
     data = poll.json()
     assert data["status"] == "done"
-    # No OPENAI_API_KEY in test env -> transcription stub -> empty transcript.
+    # WHISPER_MODEL_SIZE=off in test env -> transcription stub -> empty transcript.
     assert data["transcript"] == ""
     assert data["duration_sec"] > 0
     assert data["evaluation"]["weak_sentence"] == ""

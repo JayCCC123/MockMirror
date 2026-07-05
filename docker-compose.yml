@@ -26,9 +26,11 @@ services:
       DATABASE_URL: postgresql+psycopg2://mockmirror:mockmirror@db:5432/mockmirror
     volumes:
       - ./apps/api/storage:/app/storage
+      - mockmirror_hf_cache:/app/.cache/huggingface  # persist Whisper weights across restarts
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   mockmirror_db_data:
+  mockmirror_hf_cache:

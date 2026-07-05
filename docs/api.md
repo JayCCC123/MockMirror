@@ -52,6 +52,9 @@
 `GET /questions/{question_id}/answer` 直到 `status` 变成 `done`(拿到转写+韵律指标+评估结果)
 或 `failed`(`error_message` 里有失败原因)。同一题重新提交会替换掉旧的回答记录。
 
+转写用本地 Whisper 跑(`WHISPER_MODEL_SIZE=off` 时返回空转写)。首次请求会触发模型权重下载,
+所以第一条回答的 `processing` 时间会明显更长,之后走缓存。
+
 `evaluation.weak_sentence`(转写原文里薄弱句子的原样子串,前端用来高亮定位)只有在 LLM 能
 精确引用原文时才会非空,拿不准就是空字符串——不要假设它总有值。
 

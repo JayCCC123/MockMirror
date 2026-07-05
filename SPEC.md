@@ -20,7 +20,7 @@
 ## 现状(已完成)
 
 - `apps/web`:Next.js 新建练习表单、逐题录音/上传、报告展示、进步 dashboard(recharts)
-- `apps/api`:FastAPI,`/sessions` `/questions/{id}/answer` `/dashboard`;transcription(Whisper API)、
+- `apps/api`:FastAPI,`/sessions` `/questions/{id}/answer` `/dashboard`;transcription(本地 faster-whisper,无需 API key)、
   prosody(librosa:语速/填充词/停顿)、evaluation(Claude/GPT-4o 可切换,STAR + 结构 + JD 匹配度 + 改写建议)
 - Postgres(SQLAlchemy,当前 create_all 建表)、Docker Compose 本地起数据库、GitHub Actions CI(pytest + lint/build)
 - 无说话人分离:MVP 是"逐题录一段自己的回答",单人音频不需要分离

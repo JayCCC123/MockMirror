@@ -8,7 +8,9 @@ MVP 流程:创建练习(填目标岗位/JD,或自定义问题)→ 逐题录音�
 ## 架构
 
 - `apps/web` — Next.js (App Router),上传/录音、报告页、进步 dashboard
-- `apps/api` — FastAPI,转写(OpenAI Whisper API)、韵律特征(librosa)、LLM 评估(Claude / GPT-4o)、PostgreSQL
+- `apps/api` — FastAPI,转写(本地 Whisper / faster-whisper,无需 API key)、韵律特征(librosa)、LLM 评估(Claude / GPT-4o)、PostgreSQL
+
+转写用本地 Whisper 模型跑,不调外部 API——首次运行下载权重(`base` 约 150MB),之后完全离线。模型大小/设备在 `apps/api/.env` 里配(`WHISPER_MODEL_SIZE=tiny|base|small|medium|large-v3`,`off` 则跳过转写)。只有把 `EVAL_PROVIDER` 设成 `gpt-4o` 时才需要 `OPENAI_API_KEY`。
 
 单人录音即可评估,不依赖说话人分离(pyannote)——因为 MVP 流程是"逐题录一段自己的回答",而不是上传一整段真实的双人面试录音。多人录音的说话人分离是可选的后续扩展,不在当前闭环里。
 
@@ -22,7 +24,8 @@ MVP 流程:创建练习(填目标岗位/JD,或自定义问题)→ 逐题录音�
 
 ```bash
 cp apps/api/.env.example apps/api/.env
-# 编辑 apps/api/.env,填入 OPENAI_API_KEY / ANTHROPIC_API_KEY(留空则对应功能返回占位结果)
+# 转写默认用本地 Whisper(无需 key)。填 ANTHROPIC_API_KEY 才能出真实评估,
+# 留空则评估返回占位结果。首次请求会下载 Whisper 权重(已挂 volume 缓存)。
 docker compose up --build
 ```
 

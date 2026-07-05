@@ -11,5 +11,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# Local Whisper weights download to this cache on first request. Mount a volume
+# here (see docker-compose.yml) so the download survives container restarts.
+ENV HF_HOME=/app/.cache/huggingface
+
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
