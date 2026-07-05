@@ -56,6 +56,14 @@ def _build_user_prompt(question: str, transcript: str, job_title: str, jd_text: 
     )
 
 
+def _model_label() -> str:
+    """Which model actually produced a score, for display / auditing."""
+    if settings.eval_provider == "gpt-4o":
+        return "gpt-4o"
+    # claude and ollama both carry their model name in eval_model.
+    return settings.eval_model
+
+
 def evaluate(question: str, transcript: str, job_title: str = "", jd_text: str = "") -> EvaluationResult:
     if not transcript.strip():
         return EvaluationResult(summary="No transcript available yet.", model_name="stub")
@@ -92,5 +100,5 @@ def evaluate(question: str, transcript: str, job_title: str = "", jd_text: str =
         summary=data.get("summary", ""),
         rewrite_suggestion=data.get("rewrite_suggestion", ""),
         weak_sentence=weak_sentence,
-        model_name=settings.eval_model if settings.eval_provider == "claude" else "gpt-4o",
+        model_name=_model_label(),
     )

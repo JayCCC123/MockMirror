@@ -8,7 +8,7 @@ MVP 流程:创建练习(填目标岗位/JD,或自定义问题)→ 逐题录音�
 ## 架构
 
 - `apps/web` — Next.js (App Router),上传/录音、报告页、进步 dashboard
-- `apps/api` — FastAPI,转写(本地 Whisper / faster-whisper,无需 API key)、韵律特征(librosa)、LLM 评估(Claude / GPT-4o)、PostgreSQL
+- `apps/api` — FastAPI,转写(本地 Whisper / faster-whisper,无需 API key)、韵律特征(librosa)、LLM 评估(Claude / GPT-4o / 本地 Ollama)、PostgreSQL
 
 转写用本地 Whisper 模型跑,不调外部 API——首次运行下载权重,之后完全离线。模型大小在 `apps/api/.env` 配(`off` 跳过转写)。只有 `EVAL_PROVIDER=gpt-4o` 时才需要 `OPENAI_API_KEY`。
 
@@ -20,6 +20,8 @@ MVP 流程:创建练习(填目标岗位/JD,或自定义问题)→ 逐题录音�
 | `large-v3` | 技术词准确 | CPU 约 1x 实时(5 分钟回答≈5 分钟);GPU 快 10-20 倍 | 真实转写质量 |
 
 面试回答技术词多,要质量就用 `large-v3`(GPU 上配 `WHISPER_DEVICE=cuda` + `WHISPER_COMPUTE_TYPE=float16`)。
+
+评估默认用 Claude,可切 `EVAL_PROVIDER=gpt-4o` 或 `ollama`(全本地、无需 key,需本机跑 Ollama,`EVAL_MODEL` 填如 `qwen2.5:7b`)。注意:本地小模型打分偏松、校准性弱于 Claude/GPT-4o——离线/隐私场景用,别用来做校准。
 
 单人录音即可评估,不依赖说话人分离(pyannote)——因为 MVP 流程是"逐题录一段自己的回答",而不是上传一整段真实的双人面试录音。多人录音的说话人分离是可选的后续扩展,不在当前闭环里。
 

@@ -7,6 +7,19 @@ def test_evaluate_returns_stub_without_transcript():
     assert result.weak_sentence == ""
 
 
+def test_model_label_reflects_provider(monkeypatch):
+    monkeypatch.setattr(evaluation_service.settings, "eval_provider", "gpt-4o")
+    assert evaluation_service._model_label() == "gpt-4o"
+
+    monkeypatch.setattr(evaluation_service.settings, "eval_provider", "ollama")
+    monkeypatch.setattr(evaluation_service.settings, "eval_model", "qwen2.5")
+    assert evaluation_service._model_label() == "qwen2.5"
+
+    monkeypatch.setattr(evaluation_service.settings, "eval_provider", "claude")
+    monkeypatch.setattr(evaluation_service.settings, "eval_model", "claude-sonnet-4-6")
+    assert evaluation_service._model_label() == "claude-sonnet-4-6"
+
+
 def test_evaluate_keeps_weak_sentence_when_it_is_an_exact_substring(monkeypatch):
     transcript = "I once led a project that failed because I didn't ask for help."
 
