@@ -1,0 +1,32 @@
+{
+  "_comment": "Tiny example dataset showing the manifest shape. The real #2 dataset needs >=20 clips across >=3 role families with strong/medium/weak all represented. Clips here carry an inline transcript so tests don't need audio or ASR; real clips use audio_file instead.",
+  "clips": [
+    {
+      "clip_id": "example_001",
+      "question": "Tell me about a time you faced a difficult technical challenge.",
+      "job_title": "Backend Engineer",
+      "jd_text": "Build and optimize scalable APIs.",
+      "role_family": "backend",
+      "expected_tier": "strong",
+      "transcript": "In my last role our checkout API p99 hit 800ms during a promo. I owned getting it under 200ms without downtime. I profiled with pprof, found a missing composite index, weighed adding a cache versus fixing the query, and chose the index because it was lower risk. p99 dropped to 150ms and the promo ran with zero incidents."
+    },
+    {
+      "clip_id": "example_002",
+      "question": "Tell me about a time you disagreed with a teammate.",
+      "job_title": "Backend Engineer",
+      "jd_text": "Build and optimize scalable APIs.",
+      "role_family": "backend",
+      "expected_tier": "weak",
+      "transcript": "Yeah we disagreed about something once. We talked about it and then we figured it out and moved on."
+    },
+    {
+      "clip_id": "example_003",
+      "question": "Explain how a database index works.",
+      "job_title": "Data Engineer",
+      "jd_text": "Own the data warehouse and ETL pipelines.",
+      "role_family": "data",
+      "expected_tier": "medium",
+      "transcript": "An index is a separate structure, usually a B-tree, that lets the database find rows without scanning the whole table. It costs extra writes and storage."
+    }
+  ]
+}

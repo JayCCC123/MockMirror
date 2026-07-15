@@ -1,0 +1,7 @@
+clip_id,rater_id,star_situation,star_task,star_action,star_result,structure_score,jd_match_score
+example_001,alice,24,22,24,23,90,88
+example_001,bob,23,20,25,24,88,85
+example_002,alice,6,4,5,3,30,25
+example_002,bob,8,5,4,5,35,30
+example_003,alice,0,0,0,0,80,70
+example_003,bob,0,0,0,0,75,72

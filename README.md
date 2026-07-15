@@ -63,6 +63,13 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8010
 ```
 
+## 评估 rubric 与校准
+
+- [docs/rubric.md](docs/rubric.md) — STAR/结构/JD 匹配度的评分标准与锚点。**真人面试官和 LLM 用同一份**;
+  改它必须同步改 `apps/api/app/services/evaluation.py` 的 `SYSTEM_PROMPT`,并重跑校准。
+- [docs/calibration.md](docs/calibration.md) — 怎么建校准数据集、跑 LLM 打分、收真人打分、
+  出"LLM vs 真人"相关性报告(`scripts/run_calibration.py`)。
+
 ## API 文档
 
 后端跑起来后,`http://localhost:8010/docs` 是交互式 Swagger UI。端点清单 + 请求/响应示例见
