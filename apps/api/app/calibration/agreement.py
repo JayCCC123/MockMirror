@@ -169,3 +169,51 @@ def format_markdown(report: AgreementReport, model_name: str = "") -> str:
         "  只会在这一列暴露。偏差大就调 prompt 的分档措辞(见 issue #4),不用动 rubric 结构。",
     ]
     return "\n".join(lines) + "\n"
+
+
+def format_comparison_markdown(
+    report_a: AgreementReport,
+    report_b: AgreementReport,
+    label_a: str = "before",
+    label_b: str = "after",
+) -> str:
+    """Side-by-side of two prompt/model rounds against the SAME human ratings —
+    the before/after evidence issue #4 asks for."""
+
+    def fmt(v: float | None, digits: int = 2) -> str:
+        return "n/a" if v is None else f"{v:.{digits}f}"
+
+    def delta(a: float | None, b: float | None, digits: int = 2) -> str:
+        if a is None or b is None:
+            return "n/a"
+        d = b - a
+        arrow = "↑" if d > 0 else ("↓" if d < 0 else "→")
+        return f"{d:+.{digits}f} {arrow}"
+
+    lines = [
+        f"# Prompt 迭代对比:{label_a} → {label_b}",
+        "",
+        f"- 可比对的 clip 数:{label_a} {report_a.n_clips} / {label_b} {report_b.n_clips}",
+        "",
+        f"| 维度 | ρ {label_a} | ρ {label_b} | Δρ | 偏差 {label_a} | 偏差 {label_b} | Δ偏差 |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for fa in report_a.fields:
+        fb = report_b.by_name(fa.field_name)
+        if fb is None:
+            continue
+        lines.append(
+            f"| `{fa.field_name}` | {fmt(fa.spearman)} | {fmt(fb.spearman)} | "
+            f"{delta(fa.spearman, fb.spearman)} | {fmt(fa.bias, 1)} | {fmt(fb.bias, 1)} | "
+            f"{delta(fa.bias, fb.bias, 1)} |"
+        )
+
+    lines += [
+        "",
+        "## 怎么读",
+        "",
+        "- **Δρ 为正**:新 prompt 的排序更接近人类共识。",
+        "- **Δ偏差朝 0 收**(绝对值变小)才是变好;偏差从 +15 变成 -15 不是改进,是换了个方向错。",
+        "- 两轮必须用**同一份人工打分 CSV** 对比,否则差异里混着数据变化,结论作废。",
+    ]
+    return "\n".join(lines) + "\n"

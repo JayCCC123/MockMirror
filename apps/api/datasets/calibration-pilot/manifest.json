@@ -1,0 +1,221 @@
+{
+  "_comment": "Synthetic pilot dataset — see README.md. 24 hand-written transcripts, NOT real recordings; do not use for the official correlation number. Knowledge/motivation questions (STAR N/A per rubric): b_medium_03, b_weak_02, d_medium_02, p_medium_02, p_weak_02.",
+  "clips": [
+    {
+      "clip_id": "b_strong_01",
+      "question": "讲一个你解决过的最有挑战的技术问题。",
+      "job_title": "Backend Engineer",
+      "jd_text": "负责高并发交易 API 的设计与性能优化,PostgreSQL,K8s。",
+      "role_family": "backend",
+      "expected_tier": "strong",
+      "transcript": "去年双十一前两周,我们下单接口的 p99 从 200 毫秒涨到了 800,当时预估大促流量还要再翻三倍,照这个趋势肯定要挂。我是这个服务的 owner,目标是在不停服的前提下把 p99 压回 200 以内。我先用 pprof 和慢查询日志定位,发现 70% 的耗时在一条没走索引的订单状态查询上。当时有两个方案,一个是加 Redis 缓存,一个是建复合索引。缓存要处理一致性,上线窗口只有两周,风险太高,所以我选了先建索引,再把这条查询的调用方从每次请求查改成批量查。上线后 p99 降到了 150 毫秒,大促当天峰值 QPS 一万二,零故障。事后我把慢查询告警接进了 CI,同类问题后来在测试环境就能拦住。"
+    },
+    {
+      "clip_id": "b_strong_02",
+      "question": "讲一次你和同事意见严重不一致的经历。",
+      "job_title": "Backend Engineer",
+      "jd_text": "负责高并发交易 API 的设计与性能优化,PostgreSQL,K8s。",
+      "role_family": "backend",
+      "expected_tier": "strong",
+      "transcript": "重构支付回调模块的时候,我的 mentor 主张整个推翻用事件驱动重写,我认为在老代码上打补丁加幂等就够了。我们争了两天没有结论。后来我提议各自拿数据说话:我花了一天写了个压测脚本,对比两个方案在我们真实流量回放下的表现,又统计了过去半年这个模块的故障,发现 80% 的事故都是重复回调导致的,和架构本身关系不大。拿着这两组数据我们重新讨论,最后达成一致:先上幂等补丁止血,重写放到下个季度排期。补丁上线后那个季度回调相关的工单从每周七八个降到了一个,重写后来也按计划做了。这件事让我学到,技术分歧吵观点没用,要把分歧转化成可以验证的问题。"
+    },
+    {
+      "clip_id": "b_strong_03",
+      "question": "讲一次你搞砸了的经历,以及你从中学到了什么。",
+      "job_title": "Backend Engineer",
+      "jd_text": "负责高并发交易 API 的设计与性能优化,PostgreSQL,K8s。",
+      "role_family": "backend",
+      "expected_tier": "strong",
+      "transcript": "我做过一次很失败的数据库迁移。当时要给用户表加一个字段,我自己在测试库验证过没问题,就直接在周四晚上执行了。没想到生产库的表有两亿行,ALTER 锁表了四十分钟,期间登录接口全部超时,影响了大概六万用户。我的直接责任是没有查生产环境的表规模,也没有走灰度。故障期间我第一时间上报,和 DBA 一起 kill 掉了 DDL,切到了只读降级。事后我写了 postmortem,推动团队上了两个机制:一是所有 DDL 必须先在预发环境用生产快照演练,二是引入 gh-ost 做在线迁移。之后一年团队再没有出过锁表事故。这件事我最大的教训是:对生产环境的敬畏不能靠自觉,要靠流程兜底。"
+    },
+    {
+      "clip_id": "b_strong_04",
+      "question": "Tell me about a time you improved a system's reliability.",
+      "job_title": "Backend Engineer",
+      "jd_text": "Own high-throughput order APIs. PostgreSQL, Kubernetes, on-call rotation.",
+      "role_family": "backend",
+      "expected_tier": "strong",
+      "transcript": "Our notification service was paging on-call three or four times a week, always the same pattern: a downstream SMS provider timed out and our retries piled up until the queue died. I owned reducing the page rate. I traced two weeks of incidents and found we retried with no backoff and no circuit breaker, so one slow provider poisoned everything. I added exponential backoff with jitter, a per-provider circuit breaker, and a dead-letter queue so stuck messages stopped blocking the pipeline. I also wrote a runbook so on-call could drain the DLQ in one command. Pages dropped from about fifteen a month to two, and none of the remaining ones were retry storms. The bigger win was cultural — the team started demanding backoff-and-breaker on every new external call in code review."
+    },
+    {
+      "clip_id": "b_medium_01",
+      "question": "讲一个你解决过的技术难题。",
+      "job_title": "Backend Engineer",
+      "jd_text": "负责高并发交易 API 的设计与性能优化,PostgreSQL,K8s。",
+      "role_family": "backend",
+      "expected_tier": "medium",
+      "transcript": "之前我们有个接口特别慢,用户反馈很多。我去看了一下,发现是数据库查询的问题,有几条 SQL 写得不太好。我优化了那几条查询,加了索引,然后接口就快了很多。用户反馈也少了。整个过程大概花了一周吧,主要难点是定位问题,因为日志不太全,我加了一些埋点才找到的。"
+    },
+    {
+      "clip_id": "b_medium_02",
+      "question": "讲一次你主动承担了职责之外工作的经历。",
+      "job_title": "Backend Engineer",
+      "jd_text": "负责高并发交易 API 的设计与性能优化,PostgreSQL,K8s。",
+      "role_family": "backend",
+      "expected_tier": "medium",
+      "transcript": "我们组的 CI 一直很慢,跑一次要四十多分钟,大家都在抱怨,但没有人管,因为这不算任何人的 KPI。我就自己抽时间去看了,发现测试是串行跑的,还有很多重复的构建步骤。我把测试改成了并行,加了缓存,后来 CI 快了不少,大家提代码的体验好多了。组长在周会上还表扬了这件事。"
+    },
+    {
+      "clip_id": "b_medium_03",
+      "question": "解释一下什么是接口幂等性,为什么支付系统需要它?",
+      "job_title": "Backend Engineer",
+      "jd_text": "负责高并发交易 API 的设计与性能优化,PostgreSQL,K8s。",
+      "role_family": "backend",
+      "expected_tier": "medium",
+      "transcript": "幂等就是同一个请求执行一次和执行多次,结果是一样的。支付场景里网络抖动很常见,客户端超时了会重试,如果扣款接口不幂等,用户就可能被扣两次钱。常见的做法是客户端带一个唯一的请求号,服务端用这个号做去重,比如在数据库里加唯一索引,或者用 Redis 记录处理过的请求号。我们项目里就是用的唯一索引方案,因为它不依赖缓存的可用性。"
+    },
+    {
+      "clip_id": "b_weak_01",
+      "question": "讲一次你和同事意见不一致的经历。",
+      "job_title": "Backend Engineer",
+      "jd_text": "负责高并发交易 API 的设计与性能优化,PostgreSQL,K8s。",
+      "role_family": "backend",
+      "expected_tier": "weak",
+      "transcript": "嗯,有过吧。就是之前做项目的时候,我跟一个同事对一个技术方案有不同看法,他想用一种方式,我想用另一种。后来我们就聊了聊,互相理解了一下对方的想法,最后就达成一致了,项目也顺利做完了。我觉得沟通还是很重要的。"
+    },
+    {
+      "clip_id": "b_weak_02",
+      "question": "你为什么想加入我们公司?",
+      "job_title": "Backend Engineer",
+      "jd_text": "负责高并发交易 API 的设计与性能优化,PostgreSQL,K8s。",
+      "role_family": "backend",
+      "expected_tier": "weak",
+      "transcript": "我觉得贵公司发展得很好,平台很大,技术氛围应该也不错。我希望能来一个更有挑战的环境提升自己,和优秀的人一起工作。而且我看了你们的业务,觉得挺有前景的,想加入进来一起成长。"
+    },
+    {
+      "clip_id": "d_strong_01",
+      "question": "讲一次你处理数据事故的经历。",
+      "job_title": "Data Engineer",
+      "jd_text": "负责数据仓库与 ETL 管道,Airflow,Spark,数据质量保障。",
+      "role_family": "data",
+      "expected_tier": "strong",
+      "transcript": "有一次周一早上,业务方发现上周五的 GMV 日报比实际低了 30%。我负责这条管道,第一件事是止损:先在报表上挂了数据异常公告,防止管理层拿错误数字做决策。然后排查,发现是上游订单表周五扩容迁移,有两个分区的数据晚到了,而我们的 ETL 没有做完整性校验,照常跑完了。我先手动补跑了那两个分区,两小时内修正了报表。根因层面,我给这条管道加了行数和金额的对账校验,和上游约定了迁移要提前通知,并把这套校验模板推广到了组里其他 12 条核心管道。之后半年再没出过静默的数据缺失,有两次上游延迟都是校验先报警拦住的。"
+    },
+    {
+      "clip_id": "d_strong_02",
+      "question": "讲一次你和业务方产生分歧的经历。",
+      "job_title": "Data Engineer",
+      "jd_text": "负责数据仓库与 ETL 管道,Airflow,Spark,数据质量保障。",
+      "role_family": "data",
+      "expected_tier": "strong",
+      "transcript": "运营团队一直用『下单用户数』当核心指标,有一次他们要求我把口径改成包含取消订单的用户,因为那样数字更好看,月报好交差。我不同意,因为这会让指标失去和营收的相关性,而且历史数据不可比。但我没有直接顶回去,我做了两件事:一是拉了过去六个月两种口径的对比曲线,证明新口径和实际营收的相关系数只有 0.4,老口径是 0.9;二是我给他们另做了一个『下单意向用户』的辅助指标,满足他们展示漏斗的诉求。最后双方都接受了:核心指标口径不动,月报里加辅助指标。这件事之后,我们组建立了指标口径变更要过数据委员会评审的流程,我是发起人之一。"
+    },
+    {
+      "clip_id": "d_strong_03",
+      "question": "Tell me about an A/B test you ran that changed a product decision.",
+      "job_title": "Data Analyst",
+      "jd_text": "Own experimentation and product analytics. SQL, Python, causal inference.",
+      "role_family": "data",
+      "expected_tier": "strong",
+      "transcript": "Our PM wanted to make the signup flow shorter by removing the email verification step, assuming it would lift conversion. I was responsible for the experiment design. I pushed back on shipping it blind and set up an A/B test: 50-50 split, two weeks, primary metric signup completion, guardrail metrics spam-account rate and 30-day retention. Completion did go up 8%, but the spam rate tripled and 30-day retention of the new cohort dropped 5 points, which wiped out the funnel gain. I presented the trade-off with a simple projection: the retention loss cost more accounts at day 30 than the conversion gain added at day 0. The PM killed the change and we shipped a lighter fix instead — deferring verification to first purchase — which kept 6% of the conversion lift with no retention hit."
+    },
+    {
+      "clip_id": "d_medium_01",
+      "question": "讲一个你优化过的数据管道。",
+      "job_title": "Data Engineer",
+      "jd_text": "负责数据仓库与 ETL 管道,Airflow,Spark,数据质量保障。",
+      "role_family": "data",
+      "expected_tier": "medium",
+      "transcript": "我们有一条每天凌晨跑的 ETL,经常跑到上午还没跑完,下游的报表就出不来,业务方老是催。我去分析了一下,发现主要是有几个大表的 join 特别慢,还有一些任务其实可以并行但排成了串行。我调整了任务依赖,把大表 join 改成了分区处理,之后管道基本上早上七点前就能跑完了,报表延迟的投诉基本没有了。"
+    },
+    {
+      "clip_id": "d_medium_02",
+      "question": "解释一下星型模型和雪花模型的区别,你会怎么选?",
+      "job_title": "Data Engineer",
+      "jd_text": "负责数据仓库与 ETL 管道,Airflow,Spark,数据质量保障。",
+      "role_family": "data",
+      "expected_tier": "medium",
+      "transcript": "星型模型是一张事实表直接连维度表,维度表不再拆;雪花模型是把维度表再规范化拆成多层。星型的好处是查询简单、join 少、对分析师友好,代价是维度表有冗余;雪花更省存储、更新维度也更干净,但查询要多层 join。现在存储很便宜,分析场景一般首选星型,我们仓库也是星型为主,只有少数变化频繁的维度用了类似雪花的拆法。"
+    },
+    {
+      "clip_id": "d_medium_03",
+      "question": "讲一次你快速学习新技术并用到工作里的经历。",
+      "job_title": "Data Engineer",
+      "jd_text": "负责数据仓库与 ETL 管道,Airflow,Spark,数据质量保障。",
+      "role_family": "data",
+      "expected_tier": "medium",
+      "transcript": "去年组里决定从 Hive 迁到 Spark,我之前没写过 Spark。我花了两个周末看官方文档和内部的代码库,先挑了一条最简单的管道练手迁移,遇到问题就去查或者问有经验的同事。大概一个月后我已经能独立迁移复杂的管道了,后来组里迁移的管道里有三分之一是我做的,我还整理了一份迁移注意事项的文档给后来的人用。"
+    },
+    {
+      "clip_id": "d_weak_01",
+      "question": "讲一次你搞砸了的经历。",
+      "job_title": "Data Engineer",
+      "jd_text": "负责数据仓库与 ETL 管道,Airflow,Spark,数据质量保障。",
+      "role_family": "data",
+      "expected_tier": "weak",
+      "transcript": "嗯……有一次我改一个报表的逻辑,改错了一个地方,数字算出来不对,被业务方发现了。后来我改回来了,重新跑了一遍就好了。以后我改东西都会更仔细一点,多检查几遍。"
+    },
+    {
+      "clip_id": "d_weak_02",
+      "question": "讲一次你在团队里协作解决问题的经历。",
+      "job_title": "Data Analyst",
+      "jd_text": "Own experimentation and product analytics. SQL, Python, causal inference.",
+      "role_family": "data",
+      "expected_tier": "weak",
+      "transcript": "我们团队氛围挺好的,平时遇到问题大家都会互相帮忙。比如有一次一个需求比较急,我们几个人就一起加班把它做完了,每个人负责一部分,最后按时交付了,业务方也挺满意的。我觉得团队合作最重要的就是大家心往一处使。"
+    },
+    {
+      "clip_id": "p_strong_01",
+      "question": "讲一次你在资源不足的情况下做优先级取舍的经历。",
+      "job_title": "Product Manager",
+      "jd_text": "负责增长产品线,数据驱动决策,与工程/设计/运营协作。",
+      "role_family": "pm",
+      "expected_tier": "strong",
+      "transcript": "去年 Q3,我负责的注册转化项目原计划做五个功能,但团队被抽走了两个工程师,只剩下大约 40% 的开发力量。我的任务是在人力砍半的情况下保住季度转化目标。我用埋点数据把五个功能按预期影响重新估了一遍,发现其中两个功能覆盖了 80% 的流失场景:一个是手机号一键登录,一个是表单报错文案优化。我砍掉了另外三个,包括一个我自己提的、已经写完 PRD 的功能,然后跟老板和运营逐个解释了取舍逻辑,拿到了他们的书面确认,避免季度末扯皮。最后两个功能上线,注册转化率从 31% 提到了 38%,超额完成了季度 35% 的目标。被砍的三个功能里有一个下个季度用数据重新论证后复活了,另外两个证明确实不值得做。"
+    },
+    {
+      "clip_id": "p_strong_02",
+      "question": "讲一次你和工程团队发生冲突的经历。",
+      "job_title": "Product Manager",
+      "jd_text": "负责增长产品线,数据驱动决策,与工程/设计/运营协作。",
+      "role_family": "pm",
+      "expected_tier": "strong",
+      "transcript": "有一次我排了一个活动页需求,要求两周上线,工程 leader 直接拒了,说技术债太多做不了,当场气氛很僵。我没有拉老板压他,我先花了半天让他带我过了一遍他说的技术债具体是什么,发现核心是活动页框架每次都要重新搭,占掉一半工期。我意识到问题不是这一个需求,是我们每次都在付重复成本。于是我改了提案:这个活动降级用现有模板凑合上,同时我在下个迭代给他们排了 30% 的时间做活动页搭建平台。活动虽然效果打了折扣,但平台两个月后上线,之后活动页的开发周期从两周降到了三天,那年大促我们上了 11 个活动页,是前一年的三倍。那位工程 leader 后来成了我合作最顺的伙伴。"
+    },
+    {
+      "clip_id": "p_medium_01",
+      "question": "讲一次你从零到一推动一个功能上线的经历。",
+      "job_title": "Product Manager",
+      "jd_text": "负责增长产品线,数据驱动决策,与工程/设计/运营协作。",
+      "role_family": "pm",
+      "expected_tier": "medium",
+      "transcript": "我之前负责过一个签到功能,从调研到上线都是我跟的。前期我看了一些竞品,写了 PRD,和设计、工程对了几轮需求,中间也砍掉了一些做不完的点。开发过程中每周跟进度,遇到问题就拉会解决。最后功能按时上线了,用户的日活跃有提升,运营那边反馈也不错。"
+    },
+    {
+      "clip_id": "p_medium_02",
+      "question": "你为什么想做产品经理?",
+      "job_title": "Product Manager",
+      "jd_text": "负责增长产品线,数据驱动决策,与工程/设计/运营协作。",
+      "role_family": "pm",
+      "expected_tier": "medium",
+      "transcript": "我本科的时候参加过一个创业比赛,负责需求和原型,发现自己很享受把一个模糊的想法变成具体方案、再看到用户真的去用的过程。相比纯技术,我更喜欢站在用户和商业的交叉点上做判断。后来实习我特意选了产品岗,验证了自己确实适合:我擅长把不同角色的人拉到一个方向上,也愿意为数据放弃自己的偏好。所以毕业后我想继续在产品这条线上深耕。"
+    },
+    {
+      "clip_id": "p_medium_03",
+      "question": "讲一次你做用户调研并影响产品决策的经历。",
+      "job_title": "Product Manager",
+      "jd_text": "负责增长产品线,数据驱动决策,与工程/设计/运营协作。",
+      "role_family": "pm",
+      "expected_tier": "medium",
+      "transcript": "我们当时想改版首页,团队内部对新方案很有信心。上线前我坚持先做了一轮用户访谈,找了十来个用户看原型。结果发现好几个用户找不到最常用的入口,因为新方案把它收进了二级菜单。我们根据反馈把那个入口调回了首屏,改版上线后核心功能的使用率没有下降,整体数据也是正向的。如果当时直接上,估计会收到很多投诉。"
+    },
+    {
+      "clip_id": "p_weak_01",
+      "question": "讲一次你推动的项目失败了的经历。",
+      "job_title": "Product Manager",
+      "jd_text": "负责增长产品线,数据驱动决策,与工程/设计/运营协作。",
+      "role_family": "pm",
+      "expected_tier": "weak",
+      "transcript": "有一个功能上线之后数据不太好,没有达到预期。我们分析了一下,可能是用户习惯还没养成,也可能是场景不太对。后来这个功能就慢慢没人用了,资源也转去做别的了。我觉得做产品失败很正常,重要的是快速试错。"
+    },
+    {
+      "clip_id": "p_weak_02",
+      "question": "你会怎么给一个产品定义北极星指标?",
+      "job_title": "Product Manager",
+      "jd_text": "负责增长产品线,数据驱动决策,与工程/设计/运营协作。",
+      "role_family": "pm",
+      "expected_tier": "weak",
+      "transcript": "北极星指标就是最重要的那个指标,能代表产品价值的。定的时候要看产品是什么类型,比如社交产品可能看日活,电商可能看成交。反正就是要找一个大家都认可的、能衡量产品好坏的数字,然后整个团队围绕它去努力。具体怎么定,我觉得还是要看情况,不同产品不一样。"
+    }
+  ]
+}

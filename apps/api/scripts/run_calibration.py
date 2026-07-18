@@ -28,7 +28,11 @@ from pathlib import Path
 # Allow running as a plain script from apps/api without installing the package.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.calibration.agreement import compute_agreement, format_markdown  # noqa: E402
+from app.calibration.agreement import (  # noqa: E402
+    compute_agreement,
+    format_comparison_markdown,
+    format_markdown,
+)
 from app.calibration.dataset import coverage_report, load_manifest  # noqa: E402
 from app.calibration.human_scores import load_human_scores  # noqa: E402
 from app.calibration.runner import run_llm_scoring  # noqa: E402
@@ -106,6 +110,32 @@ def cmd_report(args) -> int:
     return 0
 
 
+def cmd_compare(args) -> int:
+    """Issue #4: same human CSV, two rounds of LLM scores — did the prompt
+    change move ρ up and bias toward zero?"""
+    human_ratings = load_human_scores(Path(args.human_scores))
+
+    payload_a = json.loads(Path(args.a).read_text())
+    payload_b = json.loads(Path(args.b).read_text())
+    report_a = compute_agreement(payload_a["scores"], human_ratings)
+    report_b = compute_agreement(payload_b["scores"], human_ratings)
+
+    if report_a.n_clips == 0 or report_b.n_clips == 0:
+        print("One of the score files shares no clip_ids with the human CSV.", file=sys.stderr)
+        return 1
+
+    markdown = format_comparison_markdown(
+        report_a, report_b, label_a=args.label_a, label_b=args.label_b
+    )
+    print(markdown)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(markdown)
+        print(f"Wrote comparison to {out}", file=sys.stderr)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -125,6 +155,15 @@ def main() -> int:
     p_report.add_argument("--human-scores", required=True)
     p_report.add_argument("--out", default="docs/calibration-report.md")
     p_report.set_defaults(func=cmd_report)
+
+    p_compare = sub.add_parser("compare", help="before/after two rounds of LLM scores (#4)")
+    p_compare.add_argument("--human-scores", required=True)
+    p_compare.add_argument("--a", required=True, help="llm_scores.json from the earlier round")
+    p_compare.add_argument("--b", required=True, help="llm_scores.json from the newer round")
+    p_compare.add_argument("--label-a", default="before")
+    p_compare.add_argument("--label-b", default="after")
+    p_compare.add_argument("--out", default="")
+    p_compare.set_defaults(func=cmd_compare)
 
     args = parser.parse_args()
     return args.func(args)

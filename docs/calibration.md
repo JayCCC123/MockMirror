@@ -6,6 +6,10 @@
 
 前置:读 [rubric.md](rubric.md)。真人和 LLM 必须用同一把尺,否则相关性没有意义。
 
+想先彩排一遍再收真数据:`apps/api/datasets/calibration-pilot/` 是一套 24 条的**合成**试点数据集
+(过覆盖线、含 N/A 题),可以拿它跑通 check → score → report 全流程、演练面试官打分的 CSV 填法,
+也可当"什么算 strong/medium/weak"的锚点参考。**它出的数字不能对外引用**,理由见其 README。
+
 ---
 
 ## 一、准备数据集(#2)
@@ -121,7 +125,18 @@ python scripts/run_calibration.py report \
 - **偏差大** → 分档措辞太松/太紧,调 wording。
 - **STAR 高分挤在一起** → 大概率是晕轮效应,强调"各维度独立打"。
 
-改完**重跑 score + report**,和上一轮对比,把"改进前 → 改进后"的数字写进报告。
+改完**重跑 score**,然后用 `compare` 出前后对照表(每轮的 llm_scores.json 都留着,别覆盖):
+
+```bash
+python scripts/run_calibration.py compare \
+  --human-scores <dataset_dir>/human_scores.csv \
+  --a build/llm_scores_v1.json --b build/llm_scores_v2.json \
+  --label-a "初版 prompt" --label-b "补锚点后" \
+  --out docs/calibration-compare.md
+```
+
+给出每个维度的 Δρ 和 Δ偏差。判定标准:**Δρ 为正、偏差绝对值变小**才算改进;偏差从 +15
+翻到 -15 不是改进,是换方向错。两轮必须对同一份人工 CSV,否则差异里混着数据变化。
 一般要 2-3 轮才收敛,不要求一次到位,但要有对比数据。
 
 **rubric.md 和 SYSTEM_PROMPT 必须同步改**,否则真人和 LLM 用的尺不一样,相关性作废。

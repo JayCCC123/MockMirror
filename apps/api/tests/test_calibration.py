@@ -3,7 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from app.calibration.agreement import compute_agreement, format_markdown
+from app.calibration.agreement import (
+    compute_agreement,
+    format_comparison_markdown,
+    format_markdown,
+)
 from app.calibration.dataset import DatasetError, coverage_report, load_manifest
 from app.calibration.human_scores import (
     HumanRating,
@@ -226,3 +230,23 @@ def test_format_markdown_includes_headline_numbers():
     assert "claude-sonnet-4-6" in md
     assert "structure_score" in md
     assert "Spearman" in md
+
+
+def test_comparison_shows_improvement_direction():
+    humans = [_rating(c, "alice", s) for c, s in [("c1", 20), ("c2", 50), ("c3", 80), ("c4", 60)]]
+    # Round A ranks c4 wrongly (worst instead of middle); round B ranks all
+    # four correctly and with zero offset.
+    round_a = {"c1": _llm(40), "c2": _llm(60), "c3": _llm(90), "c4": _llm(30)}
+    round_b = {"c1": _llm(20), "c2": _llm(50), "c3": _llm(80), "c4": _llm(60)}
+
+    report_a = compute_agreement(round_a, humans)
+    report_b = compute_agreement(round_b, humans)
+    md = format_comparison_markdown(report_a, report_b, label_a="v1", label_b="v2")
+
+    assert "v1 → v2" in md
+    # Round B is perfect, so its structure rho is 1.00 and the delta is positive.
+    structure_a = report_a.by_name("structure_score")
+    structure_b = report_b.by_name("structure_score")
+    assert structure_b.spearman == pytest.approx(1.0)
+    assert structure_b.spearman > structure_a.spearman
+    assert "↑" in md
