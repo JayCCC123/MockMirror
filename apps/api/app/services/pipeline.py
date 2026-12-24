@@ -5,7 +5,7 @@ Opens its own DB session because it runs after the request-scoped session
 (app.db.get_db) has already been closed.
 """
 
-from pathlib import Path
+import numpy as np
 
 from app.db import SessionLocal
 from app.models import Answer, Evaluation
@@ -14,7 +14,7 @@ from app.services import prosody as prosody_service
 from app.services import transcription as transcription_service
 
 
-def process_answer(answer_id: int) -> None:
+def process_answer(answer_id: int, samples: np.ndarray) -> None:
     db = SessionLocal()
     try:
         answer = db.query(Answer).filter(Answer.id == answer_id).first()
@@ -25,13 +25,10 @@ def process_answer(answer_id: int) -> None:
         db.commit()
 
         try:
-            audio_path = Path(answer.audio_path)
             question = answer.question
 
-            transcript_result = transcription_service.transcribe(audio_path)
-            prosody_result = prosody_service.analyze(
-                audio_path, transcript_result.text, duration_hint_sec=transcript_result.duration_sec
-            )
+            transcript_result = transcription_service.transcribe(samples)
+            prosody_result = prosody_service.analyze(samples, transcript_result.text)
             eval_result = evaluation_service.evaluate(
                 question=question.text,
                 transcript=transcript_result.text,

@@ -1,4 +1,4 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8010";
 
 export interface Evaluation {
   star_situation: number;
@@ -127,9 +127,9 @@ export function listSessions(params: { candidateEmail?: string; candidateName?: 
   return request(`/sessions${suffix}`);
 }
 
-export function submitAnswer(questionId: number, audioBlob: Blob): Promise<Answer> {
+export function submitAnswer(questionId: number, file: File): Promise<Answer> {
   const form = new FormData();
-  form.append("file", audioBlob, "answer.webm");
+  form.append("file", file);
   return request(`/questions/${questionId}/answer`, {
     method: "POST",
     body: form,

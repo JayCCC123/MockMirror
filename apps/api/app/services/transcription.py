@@ -14,6 +14,8 @@ happy path.
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from app.config import get_settings
 
 # Sizes/flags that mean "don't transcribe" — return an empty stub so the
@@ -52,7 +54,8 @@ def _get_model(size: str, device: str, compute_type: str):
     return model
 
 
-def transcribe(audio_path: Path) -> TranscriptionResult:
+def transcribe(audio: Path | np.ndarray) -> TranscriptionResult:
+    """Accept a calibration file or an already decoded 16 kHz mono recording."""
     settings = get_settings()
     size = (settings.whisper_model_size or "").strip()
     if size.lower() in _DISABLED_SIZES:
@@ -60,7 +63,7 @@ def transcribe(audio_path: Path) -> TranscriptionResult:
 
     model = _get_model(size, settings.whisper_device, settings.whisper_compute_type)
     language = settings.whisper_language.strip() or None
-    segments_iter, info = model.transcribe(str(audio_path), language=language)
+    segments_iter, info = model.transcribe(str(audio) if isinstance(audio, Path) else audio, language=language)
 
     segments = [
         TranscriptSegment(start=s.start, end=s.end, text=s.text) for s in segments_iter

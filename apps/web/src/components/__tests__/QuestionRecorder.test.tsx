@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { QuestionRecorder } from "@/components/QuestionRecorder";
 import type { Answer, Question } from "@/lib/api";
 
@@ -51,7 +51,32 @@ function Harness({ initialQuestion }: { initialQuestion: Question }) {
   );
 }
 
+function mockMicrophone(mimeType: string) {
+  const stopTrack = vi.fn();
+  const stream = { getTracks: () => [{ stop: stopTrack }] };
+  vi.stubGlobal("navigator", {
+    mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+  });
+  vi.stubGlobal("MediaRecorder", class {
+    stream = stream;
+    state = "inactive";
+    ondataavailable?: (event: { data: Blob }) => void;
+    onstop?: () => void;
+    start() {
+      this.state = "recording";
+    }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable?.({ data: new Blob(["recorded"], { type: mimeType }) });
+      this.onstop?.();
+    }
+  });
+  return stopTrack;
+}
+
 describe("QuestionRecorder", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   beforeEach(() => {
     vi.mocked(submitAnswer).mockReset();
     vi.mocked(getAnswer).mockReset();
@@ -61,6 +86,31 @@ describe("QuestionRecorder", () => {
     render(<Harness initialQuestion={baseQuestion} />);
     expect(screen.getByText("Tell me about yourself.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "开始录音" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["audio/webm;codecs=opus", "answer.webm"],
+    ["audio/mp4", "answer.m4a"],
+    ["audio/ogg;codecs=opus", "answer.ogg"],
+  ])("preserves the browser's %s recording and releases the microphone", async (type, name) => {
+    const stopTrack = mockMicrophone(type);
+    vi.mocked(submitAnswer).mockResolvedValue(pendingAnswer());
+    render(<Harness initialQuestion={baseQuestion} />);
+    await userEvent.click(screen.getByRole("button", { name: "开始录音" }));
+    expect(document.querySelector('input[type="file"]')).toBeDisabled();
+    await userEvent.click(await screen.findByRole("button", { name: "停止录音" }));
+    expect(stopTrack).toHaveBeenCalledOnce();
+    expect(submitAnswer).toHaveBeenCalledWith(1, expect.objectContaining({ name, type, size: 8 }));
+  });
+
+  it("releases the microphone without submitting when leaving during recording", async () => {
+    const stopTrack = mockMicrophone("audio/webm");
+    const view = render(<Harness initialQuestion={baseQuestion} />);
+    await userEvent.click(screen.getByRole("button", { name: "开始录音" }));
+    await screen.findByRole("button", { name: "停止录音" });
+    view.unmount();
+    expect(stopTrack).toHaveBeenCalledOnce();
+    expect(submitAnswer).not.toHaveBeenCalled();
   });
 
   it("uploads a file, polls until done, and renders the evaluation", async () => {

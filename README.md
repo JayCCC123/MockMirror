@@ -46,12 +46,12 @@ docker compose up --build
 
 ```bash
 cd apps/web
-cp .env.local.example .env.local
 npm install
 npm run dev
 ```
 
-前端跑在 `http://localhost:3000`。
+前端跑在 `http://localhost:3000`，默认向 `http://localhost:8010` 上传录音并请求 API。
+如需使用其他后端地址，在 `apps/web/.env.local` 设置 `NEXT_PUBLIC_API_BASE_URL` 后重启前端。
 
 ### 不用 Docker 本地跑后端
 

@@ -1,7 +1,7 @@
 import uuid
 from pathlib import Path
 
-import soundfile as sf
+import av
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session as DBSession
@@ -10,14 +10,14 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import Answer, Question
 from app.schemas import AnswerOut
+from app.services.audio import AudioTooLong, decode_recording
 from app.services.pipeline import process_answer
 
 router = APIRouter(prefix="/questions", tags=["answers"])
 audio_router = APIRouter(prefix="/answers", tags=["answers"])
 settings = get_settings()
 
-ALLOWED_EXTENSIONS = {".webm", ".wav", ".mp3", ".m4a", ".ogg", ".mp4"}
-MAX_AUDIO_BYTES = 25 * 1024 * 1024  # align with Whisper API's upload limit
+MAX_AUDIO_BYTES = 25 * 1024 * 1024
 MAX_DURATION_SEC = 5 * 60
 
 AUDIO_MEDIA_TYPES = {
@@ -31,7 +31,7 @@ AUDIO_MEDIA_TYPES = {
 
 
 @router.post("/{question_id}/answer", response_model=AnswerOut, status_code=202)
-async def submit_answer(
+def submit_answer(
     question_id: int,
     file: UploadFile,
     background_tasks: BackgroundTasks,
@@ -42,37 +42,32 @@ async def submit_answer(
         raise HTTPException(status_code=404, detail="Question not found")
 
     suffix = Path(file.filename or "answer.webm").suffix.lower() or ".webm"
-    if suffix not in ALLOWED_EXTENSIONS:
+    if suffix not in AUDIO_MEDIA_TYPES:
         raise HTTPException(
             status_code=400,
-            detail=f"Unsupported audio format {suffix!r}. Allowed: {sorted(ALLOWED_EXTENSIONS)}",
+            detail=f"Unsupported audio format {suffix!r}. Allowed: {sorted(AUDIO_MEDIA_TYPES)}",
         )
 
-    contents = await file.read()
+    # FastAPI runs this sync handler in a worker thread, away from the event loop.
+    contents = file.file.read(MAX_AUDIO_BYTES + 1)
     if len(contents) > MAX_AUDIO_BYTES:
         raise HTTPException(
             status_code=400,
-            detail=f"Audio file too large ({len(contents)} bytes, max {MAX_AUDIO_BYTES}).",
+            detail=f"Audio file too large (max {MAX_AUDIO_BYTES} bytes).",
         )
     if len(contents) == 0:
         raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
 
+    try:
+        samples = decode_recording(contents, suffix, MAX_DURATION_SEC)
+    except AudioTooLong as exc:
+        raise HTTPException(status_code=400, detail=f"Audio too long, max {MAX_DURATION_SEC}s per answer.") from exc
+    except (av.FFmpegError, ValueError, EOFError) as exc:
+        raise HTTPException(status_code=400, detail="Could not read audio file — is it a valid audio file?") from exc
+
+    # Preserve the original container and codec for playback.
     audio_path = settings.storage_dir / f"{uuid.uuid4().hex}{suffix}"
     audio_path.write_bytes(contents)
-
-    try:
-        info = sf.info(str(audio_path))
-        duration_sec = info.frames / info.samplerate if info.samplerate else 0.0
-    except Exception:
-        audio_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail="Could not read audio file — is it a valid audio file?")
-
-    if duration_sec > MAX_DURATION_SEC:
-        audio_path.unlink(missing_ok=True)
-        raise HTTPException(
-            status_code=400,
-            detail=f"Audio is {duration_sec:.0f}s long, max {MAX_DURATION_SEC}s per answer.",
-        )
 
     existing = db.query(Answer).filter(Answer.question_id == question_id).first()
     if existing:
@@ -84,7 +79,7 @@ async def submit_answer(
     db.commit()
     db.refresh(answer)
 
-    background_tasks.add_task(process_answer, answer.id)
+    background_tasks.add_task(process_answer, answer.id, samples)
     return answer
 
 
