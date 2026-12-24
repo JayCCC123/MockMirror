@@ -12,6 +12,8 @@ from pathlib import Path
 import librosa
 import numpy as np
 
+from app.services.audio import SAMPLE_RATE
+
 # Common filler words/phrases across English and Mandarin mock-interview speech.
 # Not yet calibrated against real recordings (see project issue #8) — this is a
 # reasonable starting list, expect to tune it once real user audio comes in.
@@ -80,8 +82,11 @@ def _detect_pauses(y: np.ndarray, sr: int, total_duration: float) -> tuple[int, 
     return len(gaps), float(sum(gaps))
 
 
-def analyze(audio_path: Path, transcript: str, duration_hint_sec: float = 0.0) -> ProsodyResult:
-    y, sr = librosa.load(str(audio_path), sr=None, mono=True)
+def analyze(audio: Path | np.ndarray, transcript: str, duration_hint_sec: float = 0.0) -> ProsodyResult:
+    if isinstance(audio, Path):
+        y, sr = librosa.load(str(audio), sr=None, mono=True)
+    else:
+        y, sr = audio, SAMPLE_RATE
     duration = float(librosa.get_duration(y=y, sr=sr)) if y.size else duration_hint_sec
 
     word_count = _count_words(transcript)

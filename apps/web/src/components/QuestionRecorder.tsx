@@ -5,6 +5,23 @@ import { getAnswer, getAudioUrl, submitAnswer, type Answer, type Question } from
 import { ScoreBar } from "@/components/ScoreBar";
 
 const POLL_INTERVAL_MS = 1500;
+const RECORDING_EXTENSIONS: Record<string, string> = {
+  "audio/webm": "webm",
+  "video/webm": "webm",
+  "audio/mp4": "m4a",
+  "video/mp4": "mp4",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+  "audio/mpeg": "mp3",
+};
+
+function releaseMicrophone(recorder: MediaRecorder) {
+  recorder.onstop = null;
+  recorder.ondataavailable = null;
+  recorder.onerror = null;
+  if (recorder.state !== "inactive") recorder.stop();
+  recorder.stream.getTracks().forEach((track) => track.stop());
+}
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -18,10 +35,10 @@ export function QuestionRecorder({
   onAnswered: (answer: Answer) => void;
 }) {
   const [recording, setRecording] = useState(false);
+  const [requestingMic, setRequestingMic] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
   const cancelledRef = useRef(false);
 
   const answer = question.answer;
@@ -34,42 +51,75 @@ export function QuestionRecorder({
     if (isProcessing) void pollUntilDone();
     return () => {
       cancelledRef.current = true;
+      if (mediaRecorderRef.current) {
+        releaseMicrophone(mediaRecorderRef.current);
+        mediaRecorderRef.current = null;
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question.id]);
 
   async function startRecording() {
     setError(null);
+    setRequestingMic(true);
+    let stream: MediaStream | undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (cancelledRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const recorder = new MediaRecorder(stream);
-      chunksRef.current = [];
+      const chunks: Blob[] = [];
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
+        if (e.data.size > 0) chunks.push(e.data);
       };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        await upload(blob);
+      function finish() {
+        releaseMicrophone(recorder);
+        mediaRecorderRef.current = null;
+        setRecording(false);
+      }
+      recorder.onerror = () => {
+        finish();
+        setError("录音失败，请重新录制或上传音频文件。");
+      };
+      recorder.onstop = () => {
+        finish();
+        if (!chunks.length) {
+          setError("未录到音频，请重新录制。");
+          return;
+        }
+        // The browser chooses the container. Keep codec parameters on the
+        // file, but use only the base type to choose its extension.
+        const type = chunks[0].type || recorder.mimeType;
+        const extension = RECORDING_EXTENSIONS[type.split(";")[0].trim().toLowerCase()];
+        if (!extension) {
+          setError("不支持此录音格式，请改用音频文件上传。");
+          return;
+        }
+        void upload(new File(chunks, `answer.${extension}`, { type }));
       };
       recorder.start();
       mediaRecorderRef.current = recorder;
       setRecording(true);
     } catch {
+      stream?.getTracks().forEach((track) => track.stop());
       setError("无法访问麦克风,请检查浏览器权限,或改用下方文件上传。");
+    } finally {
+      setRequestingMic(false);
     }
   }
 
   function stopRecording() {
-    mediaRecorderRef.current?.stop();
-    setRecording(false);
+    const recorder = mediaRecorderRef.current;
+    if (recorder?.state === "recording") recorder.stop();
   }
 
-  async function upload(blob: Blob) {
+  async function upload(file: File) {
     setUploading(true);
     setError(null);
     try {
-      const initial = await submitAnswer(question.id, blob);
+      const initial = await submitAnswer(question.id, file);
       onAnswered(initial);
       await pollUntilDone();
     } catch (err) {
@@ -107,10 +157,10 @@ export function QuestionRecorder({
         {!recording ? (
           <button
             onClick={startRecording}
-            disabled={busy}
+            disabled={busy || requestingMic}
             className="rounded-md bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-1.5 text-sm font-medium"
           >
-            {busy ? "分析中…" : answer ? "重新录制" : "开始录音"}
+            {busy ? "分析中…" : requestingMic ? "正在连接麦克风…" : answer ? "重新录制" : "开始录音"}
           </button>
         ) : (
           <button
@@ -123,7 +173,13 @@ export function QuestionRecorder({
 
         <label className="text-sm text-neutral-400 cursor-pointer hover:text-neutral-200">
           或上传音频文件
-          <input type="file" accept="audio/*" className="hidden" onChange={handleFileChange} disabled={busy} />
+          <input
+            type="file"
+            accept="audio/*,.webm,.mp4,.m4a"
+            className="hidden"
+            onChange={handleFileChange}
+            disabled={busy || recording || requestingMic}
+          />
         </label>
 
         {busy && <span className="text-xs text-neutral-500 animate-pulse">转写 + 评估中,可能需要几十秒…</span>}
@@ -149,7 +205,7 @@ export function QuestionRecorder({
               {answer.transcript ? (
                 <HighlightedTranscript transcript={answer.transcript} weakSentence={evaluation?.weak_sentence} />
               ) : (
-                "(暂无转写 — 需要配置 OPENAI_API_KEY)"
+                "(暂无转写，请检查录音内容或本地 Whisper 设置)"
               )}
             </p>
           </div>

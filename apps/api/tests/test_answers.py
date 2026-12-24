@@ -1,5 +1,6 @@
 import io
 
+import av
 import numpy as np
 import pytest
 import soundfile as sf
@@ -11,6 +12,21 @@ def _silent_wav_bytes(duration_sec: float = 1.0, sr: int = 16000) -> bytes:
     sf.write(buf, y, sr, format="WAV")
     buf.seek(0)
     return buf.read()
+
+
+def _live_webm_bytes() -> bytes:
+    # Like MediaRecorder, write Opus without a seekable container duration.
+    buf = io.BytesIO()
+    with av.open(buf, "w", format="webm", options={"live": "1"}) as container:
+        stream = container.add_stream("libopus", rate=48000)
+        stream.layout = "mono"
+        frame = av.AudioFrame.from_ndarray(np.zeros((1, 48000), dtype=np.int16), layout="mono")
+        frame.sample_rate = 48000
+        for packet in stream.encode(frame):
+            container.mux(packet)
+        for packet in stream.encode(None):
+            container.mux(packet)
+    return buf.getvalue()
 
 
 def _create_question(client, questions=None) -> int:
@@ -43,6 +59,47 @@ def test_submit_answer_runs_full_pipeline_without_api_keys(client):
     assert data["evaluation"]["weak_sentence"] == ""
     # No ANTHROPIC_API_KEY in test env -> evaluation stub.
     assert data["evaluation"]["model_name"] == "stub"
+
+
+def test_live_webm_runs_pipeline_and_preserves_playback(client):
+    question_id = _create_question(client)
+    clip = _live_webm_bytes()
+    with av.open(io.BytesIO(clip)) as container:
+        assert container.duration is None
+    url = f"/questions/{question_id}/answer"
+    resp = client.post(url, files={"file": ("answer.webm", clip, "audio/webm;codecs=opus")})
+    assert resp.status_code == 202, resp.text
+    answer = client.get(url).json()
+    assert answer["status"] == "done", answer["error_message"]
+    assert answer["duration_sec"] == pytest.approx(1.0, abs=0.02)
+
+    playback = f"/answers/{answer['id']}/audio"
+    audio = client.get(playback)
+    assert audio.headers["content-type"] == "audio/webm"
+    assert audio.content == clip
+    partial = client.get(playback, headers={"Range": "bytes=10-29"})
+    assert partial.status_code == 206
+    assert partial.content == clip[10:30]
+
+
+def test_live_webm_duration_limit_preserves_previous_answer(client, monkeypatch):
+    from app.routers import answers as answers_router
+
+    url = f"/questions/{_create_question(client)}/answer"
+    original = client.post(url, files={"file": ("answer.wav", _silent_wav_bytes(0.25), "audio/wav")})
+    monkeypatch.setattr(answers_router, "MAX_DURATION_SEC", 0.5)
+    resp = client.post(url, files={"file": ("answer.webm", _live_webm_bytes(), "audio/webm")})
+    assert resp.status_code == 400
+    assert "max" in resp.json()["detail"]
+    assert client.get(url).json()["id"] == original.json()["id"]
+
+
+@pytest.mark.parametrize("contents", [b"bad webm data", _silent_wav_bytes(0.25)])
+def test_rejects_invalid_or_mislabeled_webm(client, contents):
+    url = f"/questions/{_create_question(client)}/answer"
+    resp = client.post(url, files={"file": ("answer.webm", contents, "audio/webm")})
+    assert resp.status_code == 400
+    assert client.get(url).status_code == 404
 
 
 def test_submit_answer_question_not_found(client):
