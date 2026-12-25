@@ -34,7 +34,8 @@
 | GET | `/questions/{question_id}/answer` | 轮询该题当前回答的处理状态/结果 |
 | GET | `/answers/{answer_id}/audio` | 回放该回答的原始录音(报告页音频播放用) |
 | GET | `/dashboard` | 按候选人聚合多次练习的趋势数据(给进步 dashboard 用) |
-| GET | `/health` | 存活探针 |
+| GET | `/health` | 进程存活探针，不依赖数据库 |
+| GET | `/ready` | 部署就绪探针，数据库可访问且练习归属字段存在时返回 200，数据库查询失败返回 503 |
 
 ## POST /sessions
 

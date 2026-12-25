@@ -1,13 +1,17 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.db import engine, initialize_schema
+from app.db import engine, get_db, initialize_schema
+from app.models import PracticeSession
 from app.routers import answers, auth, dashboard, sessions
 
 settings = get_settings()
@@ -60,3 +64,13 @@ app.include_router(dashboard.router)
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/ready", responses={503: {"description": "Database unavailable or schema not ready"}})
+def ready(db: Session = Depends(get_db)):
+    try:
+        # Verify the ownership migration without reading any practice data.
+        db.execute(select(PracticeSession.owner_id).limit(0))
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Database not ready") from None
+    return {"status": "ready"}
