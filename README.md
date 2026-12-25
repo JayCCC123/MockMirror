@@ -1,9 +1,19 @@
 # MockMirror — AI 面试复盘教练
 
+Based on MVP by [ZonaHu](https://github.com/ZonaHu), used with permission.
+
 录下你的 mock interview,AI 告诉你哪句答崩了、为什么、该怎么改。
 
 MVP 流程:创建练习(填目标岗位/JD,或自定义问题)→ 逐题录音回答 → 转写 + STAR/结构/JD 匹配度打分 +
 填充词/语速/停顿分析 → 多次练习的进步 dashboard。
+
+## Xinle Chen（[JayCCC123](https://github.com/JayCCC123)）的后续贡献
+
+在 [PR #2](https://github.com/JayCCC123/MockMirror/pull/2) 中修复了浏览器录制的 WebM/Opus 音频上传时返回 HTTP 400 的问题。
+
+- 后端改用 PyAV 解码并根据采样数计算时长，即使文件没有标注时长，也能拒绝超过五分钟的录音。Whisper 转写和语音分析共用解码结果，回放仍使用原始录音。
+- 前端保留浏览器的录音格式和用户上传的文件名，在停止录音、录音出错或离开页面时释放麦克风。默认 API 端口也与 Docker 配置统一为 `8010`。
+- 补充上传、分段回放和麦克风释放的回归测试，并在 Chromium 中用模拟麦克风验证了录音、上传、转写和回放的完整流程。
 
 ## 架构
 
