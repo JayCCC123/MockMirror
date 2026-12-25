@@ -1,11 +1,21 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, SecretStr
+
+
+class Credentials(BaseModel):
+    email: EmailStr
+    password: SecretStr
+
+
+class Account(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    email: str
 
 
 class SessionCreate(BaseModel):
     candidate_name: str
-    candidate_email: str = ""
     job_title: str = ""
     jd_text: str = ""
     questions: list[str] = []  # if empty, backend generates questions from job_title/jd_text

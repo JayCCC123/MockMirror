@@ -18,14 +18,31 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class PracticeSession(Base):
     """One mock-interview practice session for a candidate against a target job."""
 
     __tablename__ = "practice_sessions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Pre-login records have no verified owner. Never infer one from their email.
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     candidate_name: Mapped[str] = mapped_column(String(120), index=True)
-    # Preferred identity key — candidate_name alone collides when two candidates share a name.
     candidate_email: Mapped[str] = mapped_column(String(255), default="", index=True)
     job_title: Mapped[str] = mapped_column(String(200), default="")
     jd_text: Mapped[str] = mapped_column(Text, default="")

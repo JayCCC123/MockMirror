@@ -35,8 +35,8 @@ MVP 流程:创建练习(填目标岗位/JD,或自定义问题)→ 逐题录音�
 
 单人录音即可评估,不依赖说话人分离(pyannote)——因为 MVP 流程是"逐题录一段自己的回答",而不是上传一整段真实的双人面试录音。多人录音的说话人分离是可选的后续扩展,不在当前闭环里。
 
-候选人用邮箱区分(`candidate_email`,避免同名混淆);音频转写+评估在后台异步跑(上传接口返回
-`202` + `status: pending`,前端轮询直到 `done`/`failed`),避免长音频卡住上传请求。剩余待办见
+练习归属于登录账号。音频转写和评估在后台异步运行（上传接口返回
+`202` 和 `status: pending`，前端轮询直到 `done` 或 `failed`），避免长音频卡住上传请求。剩余待办见
 [SPEC.md](SPEC.md)。
 
 ## 本地运行
@@ -62,6 +62,18 @@ npm run dev
 
 前端跑在 `http://localhost:3000`，默认向 `http://localhost:8010` 上传录音并请求 API。
 如需使用其他后端地址，在 `apps/web/.env.local` 设置 `NEXT_PUBLIC_API_BASE_URL` 后重启前端。
+
+### 3. 登录和个人数据
+
+打开 `http://localhost:3000`，点「创建账号」，输入邮箱和 12 到 128 个字符的密码。注册后自动登录，
+登录状态最多保留 7 天。点击「退出登录」会撤销当前会话。历史记录、报告、录音和进步曲线按账号隔离。
+目前邮箱用作登录名，尚未接入邮件验证或密码找回。
+
+升级已有数据库前请先备份。API 启动时会创建账号和会话表，并为已有练习添加可空的 `owner_id`。
+旧记录及音频会保留，归属核实前不会出现在任何账号中。请勿仅按原先手填的邮箱批量分配记录。
+
+本地前后端请统一使用 `localhost`，避免混用 `127.0.0.1`。如更改前端地址，
+请将完整来源加入 API 的 `CORS_ORIGINS`。登录接口与请求示例见 [API 文档](docs/api.md)。
 
 ### 不用 Docker 本地跑后端
 
@@ -95,4 +107,7 @@ cd apps/web && npm run lint && npx tsc --noEmit && npm test && npm run build
 ## 部署
 
 - 前端:Vercel(`apps/web` 作为 root directory)
-- 后端 + Postgres:Railway,设置 `DATABASE_URL`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`CORS_ORIGINS`
+- 后端与 Postgres 使用 Railway。配置 `DATABASE_URL`、`CORS_ORIGINS` 和所选评估服务的密钥。
+- 登录使用 `SameSite=Lax` 的 HttpOnly Cookie。生产环境需用 HTTPS 和同站域名（如 `app.example.com` 与 `api.example.com`），
+  或从前端同源代理 API。直接使用两个不同站点的默认域名会导致浏览器不发送会话 Cookie。
+- 上线前，在可信入口配置转发来源和跨进程限流，并完成 [Issue #4](https://github.com/JayCCC123/MockMirror/issues/4) 的部署与双账号验收。

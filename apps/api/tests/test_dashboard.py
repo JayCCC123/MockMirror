@@ -12,9 +12,10 @@ def _silent_wav_bytes(duration_sec: float = 1.0, sr: int = 16000) -> bytes:
     return buf.read()
 
 
-def test_dashboard_requires_identifier(client):
+def test_empty_dashboard_uses_current_account(client):
     resp = client.get("/dashboard")
-    assert resp.status_code == 422
+    assert resp.status_code == 200
+    assert resp.json()["points"] == []
 
 
 def test_dashboard_404_for_unknown_candidate(client):

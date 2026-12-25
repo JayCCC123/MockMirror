@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AccountGate } from "@/components/AccountGate";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -29,25 +29,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-neutral-950 text-neutral-100">
-        <header className="border-b border-neutral-800">
-          <div className="mx-auto max-w-5xl px-6 py-4 flex items-center justify-between">
-            <Link href="/" className="font-semibold tracking-tight">
-              MockMirror
-            </Link>
-            <nav className="flex gap-6 text-sm text-neutral-400">
-              <Link href="/" className="hover:text-neutral-100">
-                新建练习
-              </Link>
-              <Link href="/sessions" className="hover:text-neutral-100">
-                练习历史
-              </Link>
-              <Link href="/dashboard" className="hover:text-neutral-100">
-                我的进步
-              </Link>
-            </nav>
-          </div>
-        </header>
-        <main className="flex-1 mx-auto w-full max-w-5xl px-6 py-10">{children}</main>
+        <AccountGate>{children}</AccountGate>
       </body>
     </html>
   );

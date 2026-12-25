@@ -7,10 +7,6 @@ import type { Dashboard } from "@/lib/api";
 vi.mock("@/lib/api", () => ({
   getDashboard: vi.fn(),
 }));
-vi.mock("@/lib/candidate", () => ({
-  getSavedCandidateEmail: () => "",
-  saveCandidateEmail: vi.fn(),
-}));
 
 import { getDashboard } from "@/lib/api";
 
@@ -42,29 +38,16 @@ function sampleDashboard(): Dashboard {
   };
 }
 
-async function searchByEmail(email: string) {
-  await userEvent.type(screen.getByPlaceholderText("输入你的邮箱"), email);
-  await userEvent.click(screen.getByRole("button", { name: "查询" }));
-}
-
 describe("DashboardPage", () => {
   beforeEach(() => {
     vi.mocked(getDashboard).mockReset();
   });
 
-  it("renders the query form with no chart initially", () => {
-    render(<DashboardPage />);
-    expect(screen.getByPlaceholderText("输入你的邮箱")).toBeInTheDocument();
-    expect(screen.queryByText("评估分数趋势(0-100)")).not.toBeInTheDocument();
-  });
-
-  it("renders both charts once data comes back", async () => {
+  it("loads only the signed-in account's data without an email lookup", async () => {
     vi.mocked(getDashboard).mockResolvedValue(sampleDashboard());
     render(<DashboardPage />);
-
-    await searchByEmail("xiaoming@example.com");
-
-    expect(getDashboard).toHaveBeenCalledWith({ candidateEmail: "xiaoming@example.com" });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(getDashboard).toHaveBeenCalledWith();
     expect(await screen.findByText("评估分数趋势(0-100)")).toBeInTheDocument();
     expect(screen.getByText("表达指标趋势")).toBeInTheDocument();
   });
@@ -73,8 +56,6 @@ describe("DashboardPage", () => {
     vi.mocked(getDashboard).mockResolvedValue({ candidate_name: "小明", points: [] });
     render(<DashboardPage />);
 
-    await searchByEmail("xiaoming@example.com");
-
     expect(await screen.findByText("还没有已评估的练习记录,先去完成一次练习吧。")).toBeInTheDocument();
     expect(screen.queryByText("评估分数趋势(0-100)")).not.toBeInTheDocument();
   });
@@ -82,8 +63,6 @@ describe("DashboardPage", () => {
   it("shows a retry button on error and re-queries on click", async () => {
     vi.mocked(getDashboard).mockRejectedValueOnce(new Error("404 Not Found: no sessions"));
     render(<DashboardPage />);
-
-    await searchByEmail("nobody@example.com");
     expect(await screen.findByText("404 Not Found: no sessions")).toBeInTheDocument();
 
     vi.mocked(getDashboard).mockResolvedValueOnce(sampleDashboard());

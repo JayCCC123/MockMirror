@@ -5,12 +5,30 @@
 
 生产环境要不要保留 `/docs` 对外可访问,看团队自己决定(现在没有关掉)。
 
+## 登录与访问权限
+
+除健康检查、注册和登录等公开接口外，练习、回答、音频和进步记录仅限所属账号访问。
+缺少有效会话返回 `401`，访问不存在或属于其他账号的记录返回 `404`。
+所有 POST 请求都需要 `X-MockMirror: 1` 请求头，包括录音上传。浏览器请求的 Origin 必须在
+`CORS_ORIGINS` 中，并使用 `credentials: "include"`。播放跨域音频时使用 `crossOrigin="use-credentials"`。
+
+注册和登录都接收 JSON，例如 `{"email":"demo@example.com","password":"example-only-password"}`。
+密码需为 12 到 128 个字符。邮箱统一转小写，当前仅用作登录名。单个 API 进程对同一来源 IP
+的注册和登录合计每分钟允许 15 次，超限返回 `429`。生产环境需在可信入口配置共享限流。
+
+成功后返回账号邮箱，服务端设置有效期 7 天的 HttpOnly 会话 Cookie。退出时撤销当前会话。
+本地 HTTP 仅允许回环地址使用非 Secure Cookie，生产要求 HTTPS。请勿将 Cookie 写入 URL 或浏览器本地存储。
+
 ## 端点一览
 
 | Method | Path | 说明 |
 |---|---|---|
+| POST | `/auth/register` | 注册并登录，成功返回 `201`，邮箱重复返回 `409` |
+| POST | `/auth/login` | 登录，凭据无效返回 `401` |
+| GET | `/auth/me` | 获取当前账号邮箱 |
+| POST | `/auth/logout` | 注销当前会话，返回 `204` |
 | POST | `/sessions` | 创建一次练习(候选人信息 + 问题列表,问题留空则 AI 生成) |
-| GET | `/sessions` | 按 `candidate_email`(优先)或 `candidate_name` 查历史练习列表 |
+| GET | `/sessions` | 查询当前账号的练习列表，可按姓名或邮箱进一步筛选 |
 | GET | `/sessions/{session_id}` | 单次练习详情(含每题的回答 + 评估) |
 | POST | `/questions/{question_id}/answer` | 上传该题的回答音频,异步跑转写+评估 pipeline |
 | GET | `/questions/{question_id}/answer` | 轮询该题当前回答的处理状态/结果 |
@@ -25,13 +43,13 @@
 ```json
 {
   "candidate_name": "小明",
-  "candidate_email": "xiaoming@example.com",
   "job_title": "Backend Engineer",
   "jd_text": "负责后端 API 开发...",
   "questions": ["请介绍一下你自己"]
 }
 ```
 
+服务端从登录账号写入练习归属和邮箱。客户端传入的 `owner_id` 或 `candidate_email` 不会改变归属。
 `questions` 留空时,后端会用 `job_title`/`jd_text` 调 LLM 生成 5 道题(见
 `apps/api/app/services/question_gen.py`)。
 
@@ -69,6 +87,7 @@
 
 ## GET /dashboard
 
-`candidate_email` 或 `candidate_name` 二选一必传(都不传返回 `422`;候选人不存在返回 `404`)。
+默认按当前账号查询，尚无练习时返回空的 `points`。可选的 `candidate_email` 或 `candidate_name`
+仅在当前账号的练习中筛选，指定条件没有匹配记录时返回 `404`。
 返回该候选人所有"至少有一题被评估过"的 session,按时间正序排列,每个 session 一个聚合数据点
 (平均 STAR/结构/JD 匹配度、平均语速、填充词率、平均停顿时长),用于画进步趋势图。

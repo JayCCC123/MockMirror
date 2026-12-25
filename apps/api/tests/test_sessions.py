@@ -41,19 +41,15 @@ def test_list_sessions_filters_by_candidate(client):
     assert data[0]["answered_count"] == 0
 
 
-def test_list_sessions_prefers_email_over_name_when_both_given(client):
-    # Two "Carol"s, distinguished only by email — candidate_name alone would collide.
-    client.post(
-        "/sessions",
-        json={"candidate_name": "Carol", "candidate_email": "carol@a.com", "questions": ["Q1"]},
-    )
-    client.post(
+def test_candidate_email_comes_from_account_and_filters_remain_scoped(client):
+    created = client.post(
         "/sessions",
         json={"candidate_name": "Carol", "candidate_email": "carol@b.com", "questions": ["Q1"]},
     )
-
-    resp = client.get("/sessions", params={"candidate_name": "Carol", "candidate_email": "carol@b.com"})
+    assert created.json()["candidate_email"] == "owner@example.com"
+    assert client.get("/sessions?candidate_email=carol@b.com").json() == []
+    resp = client.get("/sessions", params={"candidate_name": "Dave", "candidate_email": "owner@example.com"})
     assert resp.status_code == 200
     data = resp.json()
     assert len(data) == 1
-    assert data[0]["candidate_email"] == "carol@b.com"
+    assert data[0]["candidate_email"] == "owner@example.com"

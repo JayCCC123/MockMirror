@@ -3,12 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSession } from "@/lib/api";
-import { getSavedCandidateEmail, saveCandidateEmail } from "@/lib/candidate";
 
 export default function NewSessionPage() {
   const router = useRouter();
   const [candidateName, setCandidateName] = useState("");
-  const [candidateEmail, setCandidateEmail] = useState(() => getSavedCandidateEmail());
   const [jobTitle, setJobTitle] = useState("");
   const [jdText, setJdText] = useState("");
   const [questionsText, setQuestionsText] = useState("");
@@ -21,10 +19,6 @@ export default function NewSessionPage() {
       setError("请填写你的名字。");
       return;
     }
-    if (!candidateEmail.trim()) {
-      setError("请填写邮箱,用于区分同名候选人、追踪你的进步曲线。");
-      return;
-    }
     setSubmitting(true);
     setError(null);
     try {
@@ -34,12 +28,10 @@ export default function NewSessionPage() {
         .filter(Boolean);
       const session = await createSession({
         candidate_name: candidateName.trim(),
-        candidate_email: candidateEmail.trim(),
         job_title: jobTitle.trim(),
         jd_text: jdText.trim(),
         questions,
       });
-      saveCandidateEmail(candidateEmail.trim());
       router.push(`/sessions/${session.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "创建练习失败,请稍后重试。");
@@ -56,26 +48,17 @@ export default function NewSessionPage() {
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">你的名字 *</label>
-            <input
-              className="w-full rounded-md bg-neutral-900 border border-neutral-700 px-3 py-2"
-              value={candidateName}
-              onChange={(e) => setCandidateName(e.target.value)}
-              placeholder="小明"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">邮箱 *</label>
-            <input
-              type="email"
-              className="w-full rounded-md bg-neutral-900 border border-neutral-700 px-3 py-2"
-              value={candidateEmail}
-              onChange={(e) => setCandidateEmail(e.target.value)}
-              placeholder="用于区分同名候选人、追踪进步曲线"
-            />
-          </div>
+        <div>
+          <label htmlFor="candidate-name" className="block text-sm font-medium mb-1">你的名字 *</label>
+          <input
+            id="candidate-name"
+            required
+            maxLength={120}
+            className="w-full rounded-md bg-neutral-900 border border-neutral-700 px-3 py-2"
+            value={candidateName}
+            onChange={(e) => setCandidateName(e.target.value)}
+            placeholder="小明"
+          />
         </div>
 
         <div>
