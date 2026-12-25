@@ -106,6 +106,8 @@ cd apps/web && npm run lint && npx tsc --noEmit && npm test && npm run build
 
 ## 部署
 
+后端首次部署、数据库迁移、健康检查和回滚步骤见 [Railway 部署指南](docs/railway.md)。
+
 - 前端:Vercel(`apps/web` 作为 root directory)
 - 后端与 Postgres 使用 Railway。配置 `DATABASE_URL`、`CORS_ORIGINS` 和所选评估服务的密钥。
 - 登录使用 `SameSite=Lax` 的 HttpOnly Cookie。生产环境需用 HTTPS 和同站域名（如 `app.example.com` 与 `api.example.com`），
