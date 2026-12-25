@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession, joinedload
 
 from app.db import get_db
-from app.models import Answer, PracticeSession, Question
+from app.models import Answer, PracticeSession, Question, User
+from app.routers.auth import current_user
 from app.schemas import SessionCreate, SessionOut, SessionSummaryOut
 from app.services.question_gen import generate_questions
 
@@ -10,12 +11,13 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 
 @router.post("", response_model=SessionOut, status_code=201)
-def create_session(payload: SessionCreate, db: DBSession = Depends(get_db)):
+def create_session(payload: SessionCreate, user: User = Depends(current_user), db: DBSession = Depends(get_db)):
     questions = payload.questions or generate_questions(payload.job_title, payload.jd_text)
 
     session = PracticeSession(
+        owner_id=user.id,
         candidate_name=payload.candidate_name,
-        candidate_email=payload.candidate_email,
+        candidate_email=user.email,
         job_title=payload.job_title,
         jd_text=payload.jd_text,
     )
@@ -37,12 +39,11 @@ def create_session(payload: SessionCreate, db: DBSession = Depends(get_db)):
 def list_sessions(
     candidate_email: str | None = None,
     candidate_name: str | None = None,
+    user: User = Depends(current_user),
     db: DBSession = Depends(get_db),
 ):
-    """Filter by candidate_email when available — candidate_name alone collides
-    across candidates who share a name. candidate_name is kept for callers that
-    haven't collected an email yet."""
-    query = db.query(PracticeSession).options(
+    """Optional filters can only narrow the signed-in user's own results."""
+    query = db.query(PracticeSession).filter_by(owner_id=user.id).options(
         joinedload(PracticeSession.questions).joinedload(Question.answer).joinedload(Answer.evaluation)
     )
     if candidate_email:
@@ -71,11 +72,11 @@ def list_sessions(
 
 
 @router.get("/{session_id}", response_model=SessionOut)
-def get_session(session_id: int, db: DBSession = Depends(get_db)):
+def get_session(session_id: int, user: User = Depends(current_user), db: DBSession = Depends(get_db)):
     session = (
         db.query(PracticeSession)
         .options(joinedload(PracticeSession.questions).joinedload(Question.answer).joinedload(Answer.evaluation))
-        .filter(PracticeSession.id == session_id)
+        .filter_by(id=session_id, owner_id=user.id)
         .first()
     )
     if not session:

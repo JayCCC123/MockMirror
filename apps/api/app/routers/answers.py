@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session as DBSession
 
 from app.config import get_settings
 from app.db import get_db
-from app.models import Answer, Question
+from app.models import Answer, PracticeSession, Question, User
+from app.routers.auth import current_user
 from app.schemas import AnswerOut
 from app.services.audio import AudioTooLong, decode_recording
 from app.services.pipeline import process_answer
@@ -30,16 +31,27 @@ AUDIO_MEDIA_TYPES = {
 }
 
 
-@router.post("/{question_id}/answer", response_model=AnswerOut, status_code=202)
-def submit_answer(
+def owned_question(
     question_id: int,
-    file: UploadFile,
-    background_tasks: BackgroundTasks,
+    user: User = Depends(current_user),
     db: DBSession = Depends(get_db),
-):
-    question = db.query(Question).filter(Question.id == question_id).first()
+) -> Question:
+    question = (
+        db.query(Question).join(Question.session)
+        .filter(Question.id == question_id, PracticeSession.owner_id == user.id).first()
+    )
     if not question:
         raise HTTPException(status_code=404, detail="Question not found")
+    return question
+
+
+@router.post("/{question_id}/answer", response_model=AnswerOut, status_code=202)
+def submit_answer(
+    file: UploadFile,
+    background_tasks: BackgroundTasks,
+    question: Question = Depends(owned_question),
+    db: DBSession = Depends(get_db),
+):
 
     suffix = Path(file.filename or "answer.webm").suffix.lower() or ".webm"
     if suffix not in AUDIO_MEDIA_TYPES:
@@ -69,12 +81,12 @@ def submit_answer(
     audio_path = settings.storage_dir / f"{uuid.uuid4().hex}{suffix}"
     audio_path.write_bytes(contents)
 
-    existing = db.query(Answer).filter(Answer.question_id == question_id).first()
+    existing = question.answer
     if existing:
         db.delete(existing)
         db.flush()
 
-    answer = Answer(question_id=question_id, audio_path=str(audio_path), status="pending")
+    answer = Answer(question_id=question.id, audio_path=str(audio_path), status="pending")
     db.add(answer)
     db.commit()
     db.refresh(answer)
@@ -84,17 +96,20 @@ def submit_answer(
 
 
 @router.get("/{question_id}/answer", response_model=AnswerOut)
-def get_answer(question_id: int, db: DBSession = Depends(get_db)):
+def get_answer(question: Question = Depends(owned_question)):
     """Poll this while status is pending/processing until it flips to done/failed."""
-    answer = db.query(Answer).filter(Answer.question_id == question_id).first()
+    answer = question.answer
     if not answer:
         raise HTTPException(status_code=404, detail="No answer submitted for this question yet")
     return answer
 
 
 @audio_router.get("/{answer_id}/audio")
-def get_answer_audio(answer_id: int, db: DBSession = Depends(get_db)):
-    answer = db.query(Answer).filter(Answer.id == answer_id).first()
+def get_answer_audio(answer_id: int, user: User = Depends(current_user), db: DBSession = Depends(get_db)):
+    answer = (
+        db.query(Answer).join(Answer.question).join(Question.session)
+        .filter(Answer.id == answer_id, PracticeSession.owner_id == user.id).first()
+    )
     if not answer:
         raise HTTPException(status_code=404, detail="Answer not found")
 

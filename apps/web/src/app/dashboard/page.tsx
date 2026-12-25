@@ -12,27 +12,23 @@ import {
   YAxis,
 } from "recharts";
 import { getDashboard, type Dashboard } from "@/lib/api";
-import { getSavedCandidateEmail, saveCandidateEmail } from "@/lib/candidate";
 import { ErrorRetry, LoadingSkeleton } from "@/components/StateViews";
 
 export default function DashboardPage() {
-  const [candidateEmail, setCandidateEmail] = useState(() => getSavedCandidateEmail());
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (candidateEmail) void load(candidateEmail);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void load();
   }, []);
 
-  async function load(email: string) {
+  async function load() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getDashboard({ candidateEmail: email });
+      const data = await getDashboard();
       setDashboard(data);
-      saveCandidateEmail(email);
     } catch (err) {
       setDashboard(null);
       setError(err instanceof Error ? err.message : "未找到该用户的练习记录。");
@@ -56,34 +52,11 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-2xl font-semibold mb-2">进步追踪</h1>
         <p className="text-neutral-400 text-sm mb-4">多次练习的纵向对比,看看哪些指标在变好。</p>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (candidateEmail.trim()) void load(candidateEmail.trim());
-          }}
-          className="flex gap-2 max-w-md"
-        >
-          <input
-            type="email"
-            className="flex-1 rounded-md bg-neutral-900 border border-neutral-700 px-3 py-2 text-sm"
-            value={candidateEmail}
-            onChange={(e) => setCandidateEmail(e.target.value)}
-            placeholder="输入你的邮箱"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-md bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 text-sm font-medium"
-          >
-            查询
-          </button>
-        </form>
       </div>
 
       {loading && !dashboard && <LoadingSkeleton rows={2} />}
 
-      {error && <ErrorRetry message={error} onRetry={() => candidateEmail.trim() && void load(candidateEmail.trim())} />}
+      {error && <ErrorRetry message={error} onRetry={load} />}
 
       {chartData && chartData.length > 0 && (
         <div className="space-y-10">

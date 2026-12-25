@@ -13,10 +13,11 @@ from sqlalchemy.pool import StaticPool
 import app.services.pipeline as pipeline_module
 from app.db import Base, get_db
 from app.main import app
+from app.routers import answers, auth
 
 
 @pytest.fixture()
-def client(monkeypatch):
+def test_db(monkeypatch, tmp_path):
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -38,8 +39,23 @@ def client(monkeypatch):
     # session from get_db is closed) — point it at the same test engine.
     monkeypatch.setattr(pipeline_module, "SessionLocal", TestingSessionLocal)
 
-    # Plain TestClient (no "with" block) so the real-Postgres startup event
-    # never fires — tests run fully against the in-memory sqlite engine above.
-    client = TestClient(app)
-    yield client
+    monkeypatch.setattr(auth, "_limiter", auth.FixedWindowRateLimiter(auth.MemoryStorage()))
+    monkeypatch.setattr(answers.settings, "storage_dir", tmp_path)
+    yield TestingSessionLocal
     app.dependency_overrides.clear()
+    engine.dispose()
+
+
+@pytest.fixture()
+def anonymous(test_db):
+    # Avoid entering lifespan, which uses the real database engine.
+    return TestClient(app, base_url="https://testserver", headers={"X-MockMirror": "1"})
+
+
+@pytest.fixture()
+def client(anonymous):
+    response = anonymous.post("/auth/register", json={
+        "email": "owner@example.com", "password": "local-only-test-password",
+    })
+    assert response.status_code == 201, response.text
+    return anonymous

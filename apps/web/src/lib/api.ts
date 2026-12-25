@@ -86,12 +86,19 @@ class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, init);
+  const headers = new Headers(init?.headers);
+  if (init?.method === "POST") headers.set("X-MockMirror", "1");
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init, headers, credentials: "include", cache: "no-store",
+  });
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith("/auth/")) {
+      window.dispatchEvent(new Event("mockmirror:expired"));
+    }
     let detail = res.statusText;
     try {
       const body = await res.json();
-      detail = body.detail || detail;
+      if (typeof body.detail === "string") detail = body.detail;
     } catch {
       // non-JSON error body, fall back to statusText
     }
@@ -101,9 +108,33 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface Account {
+  email: string;
+}
+
+export async function currentAccount(): Promise<Account | null> {
+  try {
+    return await request<Account>("/auth/me");
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return null;
+    throw err;
+  }
+}
+
+export function authenticate(mode: "login" | "register", email: string, password: string) {
+  return request<Account>(`/auth/${mode}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function logout() {
+  return request<void>("/auth/logout", { method: "POST" });
+}
+
 export function createSession(payload: {
   candidate_name: string;
-  candidate_email?: string;
   job_title?: string;
   jd_text?: string;
   questions?: string[];
@@ -119,12 +150,8 @@ export function getSession(id: number): Promise<PracticeSession> {
   return request(`/sessions/${id}`);
 }
 
-export function listSessions(params: { candidateEmail?: string; candidateName?: string }): Promise<SessionSummary[]> {
-  const qs = new URLSearchParams();
-  if (params.candidateEmail) qs.set("candidate_email", params.candidateEmail);
-  if (params.candidateName) qs.set("candidate_name", params.candidateName);
-  const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  return request(`/sessions${suffix}`);
+export function listSessions(): Promise<SessionSummary[]> {
+  return request("/sessions");
 }
 
 export function submitAnswer(questionId: number, file: File): Promise<Answer> {
@@ -144,9 +171,6 @@ export function getAudioUrl(answerId: number): string {
   return `${API_BASE}/answers/${answerId}/audio`;
 }
 
-export function getDashboard(params: { candidateEmail?: string; candidateName?: string }): Promise<Dashboard> {
-  const qs = new URLSearchParams();
-  if (params.candidateEmail) qs.set("candidate_email", params.candidateEmail);
-  if (params.candidateName) qs.set("candidate_name", params.candidateName);
-  return request(`/dashboard?${qs.toString()}`);
+export function getDashboard(): Promise<Dashboard> {
+  return request("/dashboard");
 }

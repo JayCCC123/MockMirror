@@ -195,7 +195,7 @@ export function QuestionRecorder({
 
       {answer && answer.status === "done" && (
         <div className="pt-4 border-t border-neutral-800 space-y-4">
-          <audio controls src={getAudioUrl(answer.id)} className="w-full h-10" />
+          <audio controls crossOrigin="use-credentials" src={getAudioUrl(answer.id)} className="w-full h-10" />
 
           <div>
             <p className="text-xs text-neutral-500 mb-1">
