@@ -5,17 +5,18 @@
 ## 创建服务
 
 1. 在同一个 Railway 项目和环境里添加 [PostgreSQL](https://docs.railway.com/databases/postgresql) 与一个空的 API 服务。数据库保持私网访问。首次部署使用空库，不上传本地备份、账号或录音。
-2. 在 API 服务连接本仓库。选择含有本部署配置的分支，合并后使用 `master`。按照 [Railway 的多项目仓库说明](https://docs.railway.com/deployments/monorepo) 设置下表中的路径，注意配置文件路径从仓库根目录算起。
-3. 配置下方变量后部署。保留 Dockerfile 自带的启动命令。API 监听平台注入的 `PORT`，本地缺省为 `8000`。
+2. 在 API 服务设置中按下表配置[应用根目录](https://docs.railway.com/deployments/monorepo)、探针和重启策略，并设置下方变量。新服务使用平台的服务设置，避免使用已弃用的 [Config as Code](https://docs.railway.com/infrastructure-as-code#migrating-from-config-as-code)。
+3. 将 API 服务连接到本仓库，选择已验证的部署分支或提交。合并后再将源切换为 `master`。保留 Dockerfile 自带的启动命令。API 监听平台注入的 `PORT`，本地缺省为 `8000`。
 4. 确认部署详情应用了 `/ready` 探针，确认连接和迁移成功后，仅为 API 生成 HTTPS 域名。公开域名会开放注册，测试时只用合成数据。
 
 | API 服务设置 | 值 |
 |---|---|
 | Root Directory | `/apps/api` |
-| Config File | `/apps/api/railway.json` |
-| Builder | Dockerfile |
+| Dockerfile | 自动识别根目录下的 `Dockerfile` |
 | Healthcheck Path | `/ready` |
 | Healthcheck Timeout | 120 秒 |
+| Restart Policy | 失败时重启，最多 3 次 |
+| Serverless | 开启闲置休眠，首次唤醒可能较慢 |
 
 ## 首次验证用的变量
 
